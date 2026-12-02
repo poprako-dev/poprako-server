@@ -25,7 +25,7 @@ use crate::part_impl::repo::rdb_impl::schema::t_member::dsl::{
     f_assigned_typesetter_at, f_id, f_team_id, f_user_id,
     f_user_last_active_at, f_user_nickname, t_member,
 };
-use crate::part_impl::repo::rdb_impl::schema::t_team;
+use crate::part_impl::repo::rdb_impl::schema::{t_team, t_user};
 use crate::result::{BaseRest, ExpectedVariant};
 use crate::shared::result::diesel;
 use crate::value::member::MemberInclOpt;
@@ -96,6 +96,15 @@ pub async fn list_infos(
                         f_user_nickname
                             .ilike(["%", escaped.as_str(), "%"].concat()),
                     );
+                }
+
+                if let Some(qid) = spec.trimmed_qid() {
+                    //
+                    let matching_user_ids = t_user::table
+                        .filter(t_user::f_qid.eq(qid))
+                        .select(t_user::f_id);
+
+                    query = query.filter(f_user_id.eq_any(matching_user_ids));
                 }
 
                 if let Some(role) = role {

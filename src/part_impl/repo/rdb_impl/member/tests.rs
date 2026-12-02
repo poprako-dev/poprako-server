@@ -133,6 +133,7 @@ pub async fn member_roundtrip_uses_testcontainer(shared: RdbCore) {
     let member_list_spec = MemberListSpec::Team {
         team_id: team_fixture.team_entry.id.clone(),
         fuzzy_nickname: Some("RDB".into()),
+        qid: None,
         role: Some(RoleField::ADMIN),
         incl: vec![MemberInclOpt::User],
         offset: 0,
@@ -159,6 +160,14 @@ pub async fn member_roundtrip_uses_testcontainer(shared: RdbCore) {
             .id,
         team_fixture.user_entry.id
     );
+
+    verify_member_qid_filter(
+        &repo,
+        &team_fixture.team_entry.id,
+        &team_fixture.user_entry.id,
+        &team_fixture.user_entry.qid,
+    )
+    .await;
 
     let member_role_update = MemberRoleRepl {
         id: entry.id.clone(),
@@ -196,6 +205,56 @@ pub async fn member_roundtrip_uses_testcontainer(shared: RdbCore) {
     test_shared::assert_no_leftovers(&shared, PREFIX)
         .await
         .unwrap();
+}
+
+// Verify exact qid filtering returns the matching member and no rows for a
+// missing qid.
+async fn verify_member_qid_filter(
+    repo: &RdbRepo,
+    team_id: &str,
+    user_id: &str,
+    qid: &str,
+) {
+    //
+    let qid_member_list_spec = MemberListSpec::Team {
+        team_id: team_id.into(),
+        fuzzy_nickname: None,
+        qid: Some(qid.into()),
+        role: None,
+        incl: Vec::new(),
+        offset: 0,
+        limit: crate::value::pagination::PubListLimit::new(10).unwrap(),
+    };
+
+    let qid_member_infos = repo
+        .run(&ListMemberInfos::Spec {
+            spec: &qid_member_list_spec,
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(qid_member_infos.len(), 1);
+
+    assert_eq!(qid_member_infos.first().unwrap().user_id, user_id);
+
+    let missing_qid_member_list_spec = MemberListSpec::Team {
+        team_id: team_id.into(),
+        fuzzy_nickname: None,
+        qid: Some("missing-qid".into()),
+        role: None,
+        incl: Vec::new(),
+        offset: 0,
+        limit: crate::value::pagination::PubListLimit::new(10).unwrap(),
+    };
+
+    let missing_qid_member_infos = repo
+        .run(&ListMemberInfos::Spec {
+            spec: &missing_qid_member_list_spec,
+        })
+        .await
+        .unwrap();
+
+    assert!(missing_qid_member_infos.is_empty());
 }
 
 /// Verifies concurrent admin removals preserve one team administrator.
@@ -303,6 +362,7 @@ pub async fn concurrent_admin_role_removals_are_serialized(shared: RdbCore) {
     let member_list_spec = MemberListSpec::Team {
         team_id: team_fixture.team_entry.id,
         fuzzy_nickname: None,
+        qid: None,
         role: Some(RoleField::ADMIN),
         incl: Vec::new(),
         offset: 0,
@@ -343,6 +403,7 @@ async fn remove_admin_role_after_read(
         let member_list_spec = MemberListSpec::Team {
             team_id,
             fuzzy_nickname: None,
+            qid: None,
             role: None,
             incl: Vec::new(),
             offset: 0,

@@ -65,10 +65,10 @@ impl From<JoinTeamBody> for JoinTeamInstr {
 /// Input parameters for listing members by team.
 ///
 /// Exactly one of `owner_id` or `team_id` is required:
-/// - `owner_id`: list teams/memberships owned by that user; `role` and
-///   `fuzzy_nickname` must be omitted in this mode;
-/// - `team_id`: list members of that team, optionally narrowed by
-///   `fuzzy_nickname` and/or `role`.
+/// - `owner_id`: list teams/memberships owned by that user; `role`, `qid`,
+///   and `fuzzy_nickname` must be omitted in this mode;
+/// - `team_id`: list members of that team, optionally narrowed by `qid`,
+///   `fuzzy_nickname`, and/or `role`; provided filters combine with AND.
 ///
 /// `incl` embeds related rows (`user`, `team`).
 ///
@@ -78,8 +78,8 @@ impl From<JoinTeamBody> for JoinTeamInstr {
 #[cfg_attr(feature = "swagger", into_params(parameter_in = Query))]
 pub struct ListMemberInfosQuery {
     /// Owner-user mode: list teams/memberships owned by this user. Mutually
-    /// exclusive with `team_id`; when set, `role` and `fuzzy_nickname` must be
-    /// omitted.
+    /// exclusive with `team_id`; when set, `role`, `qid`, and `fuzzy_nickname`
+    /// must be omitted.
     pub owner_id: Option<String>,
 
     /// Team mode: list members of this team. Mutually exclusive with
@@ -88,6 +88,10 @@ pub struct ListMemberInfosQuery {
 
     /// Substring filter on member nickname (team mode only).
     pub fuzzy_nickname: Option<String>,
+
+    /// Exact filter on the member user's qid (team mode only). Matched after
+    /// trimming surrounding whitespace.
+    pub qid: Option<String>,
 
     /// Single role-bit filter (team mode only). Must be a singular valid role
     /// bit; composite values are rejected.
@@ -110,6 +114,7 @@ impl From<ListMemberInfosQuery> for ListMemberInfosInstr {
             owner_id: value.owner_id,
             team_id: value.team_id,
             fuzzy_nickname: value.fuzzy_nickname,
+            qid: value.qid,
             role: value.role,
             incl: value.incl,
             offset: value.offset,

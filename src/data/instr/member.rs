@@ -35,10 +35,10 @@ pub struct JoinTeamInstr {
 /// Input parameters for listing members by team.
 ///
 /// Exactly one of `owner_id` or `team_id` is required:
-/// - `owner_id`: list teams/memberships owned by that user; `role` and
-///   `fuzzy_nickname` must be omitted in this mode;
-/// - `team_id`: list members of that team, optionally narrowed by
-///   `fuzzy_nickname` and/or `role`.
+/// - `owner_id`: list teams/memberships owned by that user; `role`, `qid`,
+///   and `fuzzy_nickname` must be omitted in this mode;
+/// - `team_id`: list members of that team, optionally narrowed by `qid`,
+///   `fuzzy_nickname`, and/or `role`; provided filters combine with AND.
 ///
 /// `incl` embeds related rows (`user`, `team`).
 ///
@@ -46,8 +46,8 @@ pub struct JoinTeamInstr {
 #[derive(Debug)]
 pub struct ListMemberInfosInstr {
     /// Owner-user mode: list teams/memberships owned by this user. Mutually
-    /// exclusive with `team_id`; when set, `role` and `fuzzy_nickname` must be
-    /// omitted.
+    /// exclusive with `team_id`; when set, `role`, `qid`, and `fuzzy_nickname`
+    /// must be omitted.
     pub owner_id: Option<String>,
 
     /// Team mode: list members of this team. Mutually exclusive with
@@ -56,6 +56,10 @@ pub struct ListMemberInfosInstr {
 
     /// Substring filter on member nickname (team mode only).
     pub fuzzy_nickname: Option<String>,
+
+    /// Exact filter on the member user's qid (team mode only). Matched after
+    /// trimming surrounding whitespace.
+    pub qid: Option<String>,
 
     /// Single role-bit filter (team mode only). Must be a singular valid role
     /// bit; composite values are rejected.
@@ -81,6 +85,7 @@ impl TryFrom<ListMemberInfosInstr> for MemberListSpec {
             owner_id,
             team_id,
             fuzzy_nickname,
+            qid,
             role,
             incl,
             offset,
@@ -96,11 +101,12 @@ impl TryFrom<ListMemberInfosInstr> for MemberListSpec {
                 team_id = ?team_id,
                 role = ?role,
                 fuzzy_nickname = ?fuzzy_nickname,
+                qid = ?qid,
                 "member list requires one scope identifier",
             });
         }
 
-        if owner_id.is_some() && role.is_some() {
+        if owner_id.is_some() && (role.is_some() || qid.is_some()) {
             //
             return Err(expected_error! {
                 ExpectedVariant::Args,
@@ -109,7 +115,8 @@ impl TryFrom<ListMemberInfosInstr> for MemberListSpec {
                 team_id = ?team_id,
                 role = ?role,
                 fuzzy_nickname = ?fuzzy_nickname,
-                "member list owner scope cannot filter by role",
+                qid = ?qid,
+                "member list owner scope cannot filter by role or qid",
             });
         }
 
@@ -132,6 +139,7 @@ impl TryFrom<ListMemberInfosInstr> for MemberListSpec {
                 team_id = ?team_id,
                 role = ?role,
                 fuzzy_nickname = ?fuzzy_nickname,
+                qid = ?qid,
                 "member list team scope is missing",
             });
         };
@@ -139,6 +147,7 @@ impl TryFrom<ListMemberInfosInstr> for MemberListSpec {
         accept!(Self::Team {
             team_id,
             fuzzy_nickname,
+            qid,
             role,
             incl,
             offset,

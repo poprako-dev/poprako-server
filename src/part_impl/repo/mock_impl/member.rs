@@ -200,6 +200,7 @@ fn list_member_infos(
         MemberListSpec::Team {
             team_id,
             fuzzy_nickname: _,
+            qid: _,
             role,
             incl,
             offset,
@@ -219,6 +220,13 @@ fn list_member_infos(
                     //
                     spec.trimmed_fuzzy_nickname().is_none_or(|keyword| {
                         member_info.user_nickname.contains(keyword)
+                    })
+                })
+                .filter(|member_info| {
+                    //
+                    spec.trimmed_qid().is_none_or(|qid| {
+                        find_user(state, &member_info.user_id)
+                            .is_some_and(|user_info| user_info.qid == qid)
                     })
                 })
                 .filter(|member_info| {
