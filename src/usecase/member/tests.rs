@@ -7,6 +7,8 @@
 mod join_team;
 // Member nickname filter conversion behavior.
 mod fuzzy_nickname;
+// Member qid filter conversion and exact-match behavior.
+mod qid;
 // Member role updates and deletion scenarios.
 mod mutate;
 
@@ -18,6 +20,9 @@ mod mutate;
 // list_infos(list_infos)(positive): role filter should narrow listed members.
 // list_infos(list_infos)(positive): pagination should be applied after filtering.
 // list_infos(list_infos)(positive): owner should list own memberships.
+// list_infos(list_infos)(positive): qid filter should exact-match one member.
+// list_infos(list_infos)(positive): qid and role filters should combine with AND.
+// list_infos(list_infos)(negative): owner scope cannot filter by qid.
 // list_infos(list_infos)(negative): non-member should be rejected.
 // list_infos(list_infos)(negative): invalid list parameter combination should be rejected.
 // update_roles(update_roles)(positive): team admin should update member role mask.
@@ -134,6 +139,7 @@ fn list_instr(team_id: &str) -> ListMemberInfosInstr {
         owner_id: None,
         team_id: Some(team_id.into()),
         fuzzy_nickname: None,
+        qid: None,
         role: None,
         incl: Vec::new(),
         offset: 0,
@@ -352,6 +358,7 @@ async fn list_infos_filters_by_role() {
             owner_id: None,
             team_id: Some("team--00000000001".into()),
             fuzzy_nickname: None,
+            qid: None,
             role: Some(RoleField::REVIEWER),
             incl: Vec::new(),
             offset: 0,
@@ -419,6 +426,7 @@ async fn list_infos_applies_pagination_after_filtering() {
             owner_id: None,
             team_id: Some("team--00000000001".into()),
             fuzzy_nickname: None,
+            qid: None,
             role: None,
             incl: Vec::new(),
             offset: 1,
@@ -482,6 +490,7 @@ async fn list_infos_owner_lists_own_memberships() {
             owner_id: Some("user--00000000001".into()),
             team_id: None,
             fuzzy_nickname: None,
+            qid: None,
             role: None,
             incl: Vec::new(),
             offset: 0,
@@ -533,6 +542,7 @@ fn list_infos_rejects_invalid_combination() {
         owner_id: Some("user--00000000001".into()),
         team_id: Some("team--00000000001".into()),
         fuzzy_nickname: None,
+        qid: None,
         role: None,
         incl: Vec::new(),
         offset: 0,
@@ -551,6 +561,7 @@ fn list_infos_converts_owner_combination_to_mine_spec() {
         owner_id: Some("user--00000000001".into()),
         team_id: None,
         fuzzy_nickname: None,
+        qid: None,
         role: None,
         incl: Vec::new(),
         offset: 3,

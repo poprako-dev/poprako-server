@@ -351,6 +351,53 @@ export async function runIt01Module(ctx: RunCtx): Promise<void> {
 
     assert.ok(fuzzyRaw01.some((member) => member.user_id === raw01.userId));
 
+    // B4.3b: qid matches exactly one member, after trimming surrounding
+    // whitespace.
+    const qidTarget = personas[0]!;
+
+    assert.ok(qidTarget.qid);
+
+    const qidMembers = await listTeamMembers(ctx.sadmin, teamId, `&qid=${encodeURIComponent(qidTarget.qid)}`);
+
+    assert.equal(qidMembers.length, 1);
+    assert.equal(qidMembers[0]?.user_id, raw01.userId);
+
+    const trimmedQidMembers = await listTeamMembers(
+        ctx.sadmin,
+        teamId,
+        `&qid=${encodeURIComponent(`\u2003${qidTarget.qid}\u2003`)}`,
+    );
+
+    assert.equal(trimmedQidMembers.length, 1);
+    assert.equal(trimmedQidMembers[0]?.user_id, raw01.userId);
+
+    // An unknown qid yields no members.
+    const unknownQidMembers = await listTeamMembers(
+        ctx.sadmin,
+        teamId,
+        `&qid=${encodeURIComponent(runPrefix + "missing-qid")}`,
+    );
+
+    assert.deepEqual(unknownQidMembers, []);
+
+    // qid and role combine with AND: a mismatched role yields no members.
+    const qidRoleMismatch = await listTeamMembers(
+        ctx.sadmin,
+        teamId,
+        `&qid=${encodeURIComponent(qidTarget.qid)}&role=${ROLE.TRANSLATOR}`,
+    );
+
+    assert.deepEqual(qidRoleMismatch, []);
+
+    const qidRoleMatch = await listTeamMembers(
+        ctx.sadmin,
+        teamId,
+        `&qid=${encodeURIComponent(qidTarget.qid)}&role=${ROLE.RAW_PROVIDER}`,
+    );
+
+    assert.equal(qidRoleMatch.length, 1);
+    assert.equal(qidRoleMatch[0]?.user_id, raw01.userId);
+
     // B4.4: owner mode returns trans_01's default-team membership.
     const trans01 = ctx.users.get("trans_01");
 
@@ -376,6 +423,15 @@ export async function runIt01Module(ctx: RunCtx): Promise<void> {
     expectError(
         await ctx.sadmin.get<ErrorBody>(
             `/api/v1/members?owner_id=${trans01.userId}&role=${ROLE.TRANSLATOR}&offset=0&limit=20`,
+        ),
+        422,
+        2,
+    );
+
+    // B4.6b: owner mode + qid -> 422 code 2.
+    expectError(
+        await ctx.sadmin.get<ErrorBody>(
+            `/api/v1/members?owner_id=${trans01.userId}&qid=${encodeURIComponent(qidTarget.qid)}&offset=0&limit=20`,
         ),
         422,
         2,

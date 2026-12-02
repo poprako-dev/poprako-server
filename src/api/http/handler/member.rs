@@ -63,17 +63,19 @@ pub async fn create(
     path = "/api/v1/members",
     tag = "members",
     description = "Lists members. Exactly one of `owner_id` or `team_id` is \
-    required. In `owner_id` mode, `role` and `fuzzy_nickname` must be omitted. \
-    In `team_id` mode, `fuzzy_nickname` and `role` are optional. `incl` embeds \
-    related rows. Examples: `/api/v1/members?team_id=t_1&fuzzy_nickname=al&\
-    role=1&incl=user`, \
+    required. In `owner_id` mode, `role`, `qid`, and `fuzzy_nickname` must be \
+    omitted. In `team_id` mode, `fuzzy_nickname`, `qid`, and `role` are \
+    optional and combine with AND; `qid` matches exactly after trimming. \
+    `incl` embeds related rows. Examples: \
+    `/api/v1/members?team_id=t_1&fuzzy_nickname=al&role=1&incl=user`, \
+    `/api/v1/members?team_id=t_1&qid=123456789`, \
     `/api/v1/members?owner_id=u_1&incl=team`.",
     params(ListMemberInfosQuery),
     responses(
         (status = 200, description = "Members \
         listed", body = HttpBody<Vec<MemberInfoObj>>),
         (status = 422, description = "Exactly one of owner_id or team_id is \
-        required, or owner_id combined with role/fuzzy_nickname"),
+        required, or owner_id combined with role/qid/fuzzy_nickname"),
         (status = 403, description = "No perm to list members in this team"),
     ),
 ))]
@@ -121,6 +123,7 @@ pub async fn list_my_infos(
         owner_id: Some(user_token.user_id.clone()),
         team_id: None,
         fuzzy_nickname: None,
+        qid: None,
         role: None,
         incl: query.incl,
         offset: query.offset,

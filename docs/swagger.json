@@ -2430,13 +2430,13 @@
           "members"
         ],
         "summary": "`GET /api/v1/members` — list members by team or owner.",
-        "description": "Lists members. Exactly one of `owner_id` or `team_id` is required. In `owner_id` mode, `role` and `fuzzy_nickname` must be omitted. In `team_id` mode, `fuzzy_nickname` and `role` are optional. `incl` embeds related rows. Examples: `/api/v1/members?team_id=t_1&fuzzy_nickname=al&role=1&incl=user`, `/api/v1/members?owner_id=u_1&incl=team`.",
+        "description": "Lists members. Exactly one of `owner_id` or `team_id` is required. In `owner_id` mode, `role`, `qid`, and `fuzzy_nickname` must be omitted. In `team_id` mode, `fuzzy_nickname`, `qid`, and `role` are optional and combine with AND; `qid` matches exactly after trimming. `incl` embeds related rows. Examples: `/api/v1/members?team_id=t_1&fuzzy_nickname=al&role=1&incl=user`, `/api/v1/members?team_id=t_1&qid=123456789`, `/api/v1/members?owner_id=u_1&incl=team`.",
         "operationId": "list_infos",
         "parameters": [
           {
             "name": "owner_id",
             "in": "query",
-            "description": "Owner-user mode: list teams/memberships owned by this user. Mutually\nexclusive with `team_id`; when set, `role` and `fuzzy_nickname` must be\nomitted.",
+            "description": "Owner-user mode: list teams/memberships owned by this user. Mutually\nexclusive with `team_id`; when set, `role`, `qid`, and `fuzzy_nickname`\nmust be omitted.",
             "required": false,
             "schema": {
               "type": "string"
@@ -2455,6 +2455,15 @@
             "name": "fuzzy_nickname",
             "in": "query",
             "description": "Substring filter on member nickname (team mode only).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "qid",
+            "in": "query",
+            "description": "Exact filter on the member user's qid (team mode only). Matched after\ntrimming surrounding whitespace.",
             "required": false,
             "schema": {
               "type": "string"
@@ -2517,7 +2526,7 @@
             "description": "No perm to list members in this team"
           },
           "422": {
-            "description": "Exactly one of owner_id or team_id is required, or owner_id combined with role/fuzzy_nickname"
+            "description": "Exactly one of owner_id or team_id is required, or owner_id combined with role/qid/fuzzy_nickname"
           }
         }
       },

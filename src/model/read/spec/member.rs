@@ -17,12 +17,15 @@ pub enum MemberListSpec {
         limit: PubListLimit,
     },
 
-    /// List members of a specific team, optionally narrowed by role or nickname.
+    /// List members of a specific team, optionally narrowed by qid, role, or
+    /// nickname.
     Team {
         /// ID of the team whose members to list.
         team_id: String,
         /// Fuzzy filter by member nickname.
         fuzzy_nickname: Option<String>,
+        /// Exact filter by the member user's qid.
+        qid: Option<String>,
         /// Optional role filter.
         role: Option<RoleField>,
         /// Optional include flags for related data.
@@ -43,6 +46,17 @@ impl MemberListSpec {
             Self::Team { fuzzy_nickname, .. } => {
                 fuzzy_nickname.as_deref().map(str::trim)
             }
+
+            Self::User { .. } => None,
+        }
+    }
+
+    /// Borrows the team qid filter without copying its storage.
+    pub fn trimmed_qid(&self) -> Option<&str> {
+        //
+        match self {
+            //
+            Self::Team { qid, .. } => qid.as_deref().map(str::trim),
 
             Self::User { .. } => None,
         }
