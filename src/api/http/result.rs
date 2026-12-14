@@ -178,7 +178,7 @@ impl<T> HttpBody<T> {
     }
 
     /// Appends a `Set-Cookie` header.
-    pub fn with_cookie(mut self, cookie: &Cookie) -> Self {
+    pub fn with_cookie(mut self, cookie: &Cookie<'_>) -> Self {
         //
         if let Ok(value) = HeaderValue::from_str(&cookie.to_string()) {
             self.headers.insert(SET_COOKIE, value);
@@ -368,7 +368,7 @@ impl NoContent {
     }
 
     /// Appends a `Set-Cookie` header to the response.
-    pub fn with_cookie(mut self, cookie: &Cookie) -> Self {
+    pub fn with_cookie(mut self, cookie: &Cookie<'_>) -> Self {
         //
         if let Ok(value) = HeaderValue::from_str(&cookie.to_string()) {
             self.headers.insert(SET_COOKIE, value);
