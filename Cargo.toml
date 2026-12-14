@@ -29,7 +29,7 @@ anyhow = "1.0.104"
 deadpool = { version = "0.13.1", features = ["rt_tokio_1"] }
 fluent-templates = "0.15.1"
 metrics = "0.24.6"
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 time = "0.3.55"
 toml = "1.2.1"
 unic-langid = "0.9.6"
