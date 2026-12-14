@@ -11,6 +11,12 @@ members = [
 default-members = ["."]
 resolver = "3"
 
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 strip = "symbols"
 lto = "thin"
