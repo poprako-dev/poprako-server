@@ -38,7 +38,7 @@ pub fn trl(key: &str) -> String {
 /// `{$name}` syntax.
 pub fn trl_kv(
     key: &str,
-    args: &HashMap<Cow<'static, str>, FluentValue, RandomState>,
+    args: &HashMap<Cow<'static, str>, FluentValue<'_>, RandomState>,
 ) -> String {
     LOCALES.lookup_with_args(&LANGUAGE, key, args)
 }

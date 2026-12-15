@@ -11,6 +11,12 @@ members = [
 default-members = ["."]
 resolver = "3"
 
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 strip = "symbols"
 lto = "thin"
@@ -29,7 +35,7 @@ anyhow = "1.0.104"
 deadpool = { version = "0.13.1", features = ["rt_tokio_1"] }
 fluent-templates = "0.15.1"
 metrics = "0.24.6"
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 time = "0.3.55"
 toml = "1.2.1"
 unic-langid = "0.9.6"
@@ -42,6 +48,11 @@ unsafe_code = "forbid"
 # Async closures are stable, so a closure whose whole body is an `async` block
 # must be written as one; the lint is allow-by-default.
 closure_returning_async_block = "deny"
+unused_must_use = "deny"
+unused_imports = "deny"
+unused_variables = "deny"
+dead_code = "deny"
+elided_lifetimes_in_paths = "deny"
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
