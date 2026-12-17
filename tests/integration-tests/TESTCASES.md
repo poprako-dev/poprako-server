@@ -110,8 +110,8 @@ API document together.
 
 ## it_13 — Chapter artwork port
 
-- AW1: assignment permission and size/extension rejection without allocation.
-- AW2: signed direct PUT size/headers, optimistic confirmation, origin URL export by team members, durable export
+- AW1: assignment permission and size/extension rejection (including bare `zst`) without allocation.
+- AW2: signed direct PUT size/headers, optimistic confirmation, `.tar.zst` origin URL and full suffix export by team members, durable export
   records, deduplication, and one completion record.
 - AW3: an old confirmation after replacement allocation cannot make the new generation available; stale versions are
   rejected and completion stays idempotent.

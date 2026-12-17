@@ -5049,7 +5049,8 @@
           },
           "ext": {
             "type": "string",
-            "description": "File extension without a leading dot."
+            "description": "Complete artwork archive suffix, always `tar.zst`.",
+            "pattern": "^tar\\.zst$"
           },
           "new_byte_len": {
             "type": "integer",
@@ -7107,7 +7108,8 @@
           },
           "ext": {
             "type": "string",
-            "description": "Original file suffix."
+            "description": "Complete artwork archive suffix, always `tar.zst`.",
+            "pattern": "^tar\\.zst$"
           }
         }
       },
@@ -8321,7 +8323,8 @@
               },
               "ext": {
                 "type": "string",
-                "description": "Original file suffix."
+                "description": "Complete artwork archive suffix, always `tar.zst`.",
+                "pattern": "^tar\\.zst$"
               }
             }
           }

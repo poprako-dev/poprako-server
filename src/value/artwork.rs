@@ -37,12 +37,7 @@ pub struct ArtworkExt(String);
 impl ArtworkExt {
     /// Checks the suffix accepted by the artwork upload contract.
     pub fn is_valid(value: &str) -> bool {
-        //
-        !value.is_empty()
-            && value.len() <= 32
-            && value.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'
-            })
+        value == "tar.zst"
     }
 
     /// Validates an artwork suffix before object allocation.

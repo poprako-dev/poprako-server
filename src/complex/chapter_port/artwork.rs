@@ -7,7 +7,7 @@ use crate::result::{BaseError, BaseRest, ExpectedVariant};
 use crate::value::artwork::ArtworkExt;
 use crate::value::role::RoleField;
 
-/// Validates arbitrary file suffixes without treating them as path segments.
+/// Requires the complete TAR.ZST archive suffix.
 pub fn valid_ext(ext: &str) -> bool {
     ArtworkExt::is_valid(ext)
 }

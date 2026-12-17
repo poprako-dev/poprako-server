@@ -177,7 +177,7 @@ async fn allocate(mock: &Mock, hash: u8) -> BaseRest<AllocChapterArtworkVal> {
     let instr = AllocChapterArtworkInstr {
         artwork_hash: ArtworkHash::new([hash; 32]),
         new_byte_len: 1024,
-        ext: "zip".into(),
+        ext: "tar.zst".into(),
     };
 
     alloc_artwork(
@@ -310,6 +310,10 @@ async fn artwork_completes_once_from_pending_and_active() {
         assert_eq!(exported.artwork_ver, allocation.artwork_ver);
 
         assert_eq!(exported.artwork_hash.as_bytes(), &[1; 32]);
+
+        assert_eq!(exported.ext, "tar.zst");
+
+        assert!(exported.download_url.ends_with(".tar.zst"));
 
         assert!(
             exported
@@ -518,8 +522,9 @@ async fn artwork_allocation_enforces_limits_and_frozen_state() {
     let mock = seed(RoleField::ADMIN);
 
     for (byte_len, ext) in [
-        (0, "zip"),
-        (512 * 1024 * 1024 + 1, "zip"),
+        (0, "tar.zst"),
+        (512 * 1024 * 1024 + 1, "tar.zst"),
+        (10, "zst"),
         (10, "../zip"),
         (10, ""),
         (10, "zip/foo"),
@@ -547,7 +552,7 @@ async fn artwork_allocation_enforces_limits_and_frozen_state() {
     let instr = AllocChapterArtworkInstr {
         artwork_hash: ArtworkHash::new([1; 32]),
         new_byte_len: 512 * 1024 * 1024,
-        ext: "PSD".into(),
+        ext: "tar.zst".into(),
     };
 
     let allocated = alloc_artwork(

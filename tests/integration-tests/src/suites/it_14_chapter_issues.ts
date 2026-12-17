@@ -190,7 +190,7 @@ export async function runIt14Module(ctx: RunCtx): Promise<void> {
         const artwork = expectSuccessData(
             await ctx.sadmin.post<SuccessBody<{ artwork_version: number }>>(
                 `/api/v1/chapters/${chapterId}/artwork/alloc`,
-                { artwork_hash: hash(byte), new_byte_len: 1024, ext: "zip" },
+                { artwork_hash: hash(byte), new_byte_len: 1024, ext: "tar.zst" },
             ),
             200,
         );

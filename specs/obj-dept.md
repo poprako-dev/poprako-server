@@ -298,9 +298,9 @@ attempt without consuming a failure budget.
 
 Each chapter owns one `ChapterArtwork` slot in `t_chapter_artwork`, registered
 in the same typed manifest and served by the existing object actor. Artwork
-keys use `chapter_artwork/{chapter_id}/{version}.{ext}`. The frontend packs
+keys use `chapter_artwork/{chapter_id}/{version}.tar.zst`. The frontend packs
 and uploads the complete file directly; the API never transfers or parses its
-bytes. Uploads accept safe file extensions and canonical Base64 SHA-256
+bytes. Uploads require `ext: "tar.zst"` and canonical Base64 SHA-256
 identities, with an exact signed byte length bounded by
 `[artwork].chapter_artwork_limit_mib` (MiB, default 512).
 

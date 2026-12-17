@@ -149,7 +149,7 @@ pub struct AllocChapterArtworkInstr {
     pub artwork_hash: ArtworkHash,
     /// Exact upload length, also bound into the PUT signature.
     pub new_byte_len: u64,
-    /// File extension without a leading dot.
+    /// Complete artwork archive suffix, always `tar.zst`.
     pub ext: String,
 }
 

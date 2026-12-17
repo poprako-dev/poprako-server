@@ -120,7 +120,7 @@ fn physical_keys_preserve_canonical_generation_paths() {
 
     let chapter = ChapterArtworkKey {
         chapter_id: source.chapter_id.clone(),
-        ext: ArtworkExt::new("zip").unwrap(),
+        ext: ArtworkExt::new("tar.zst").unwrap(),
     };
 
     let comic = ComicCoverKey {
@@ -150,7 +150,7 @@ fn physical_keys_preserve_canonical_generation_paths() {
 
     assert_key::<ChapterArtwork>(
         &chapter,
-        "chapter_artwork/chapter--00000000001/7.zip",
+        "chapter_artwork/chapter--00000000001/7.tar.zst",
     );
 
     assert_key::<ComicCover>(&comic, "comic_cover/comic--00000000001/7.png");
