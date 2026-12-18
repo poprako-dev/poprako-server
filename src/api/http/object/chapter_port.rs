@@ -204,7 +204,8 @@ pub struct AllocChapterArtworkBody {
     pub artwork_hash: ArtworkHash,
     /// Exact upload length, also bound into the PUT signature.
     pub new_byte_len: u64,
-    /// File extension without a leading dot.
+    /// Complete artwork archive suffix, always `tar.zst`.
+    #[cfg_attr(feature = "swagger", schema(pattern = "^tar\\.zst$"))]
     pub ext: String,
 }
 
@@ -372,7 +373,8 @@ pub struct ExportChapterArtworkPayload {
     pub artwork_ver: u32,
     /// Canonical Base64 SHA-256 identity supplied by the uploader.
     pub artwork_hash: ArtworkHash,
-    /// Original file suffix.
+    /// Complete artwork archive suffix, always `tar.zst`.
+    #[cfg_attr(feature = "swagger", schema(pattern = "^tar\\.zst$"))]
     pub ext: String,
     /// Original object URL; file bytes never pass through the API server.
     pub download_url: String,

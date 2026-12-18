@@ -45,7 +45,7 @@ pub struct ExportChapterArtworkVal {
     pub artwork_ver: u32,
     /// Canonical Base64 SHA-256 identity supplied by the uploader.
     pub artwork_hash: ArtworkHash,
-    /// Original file suffix.
+    /// Complete artwork archive suffix, always `tar.zst`.
     pub ext: String,
     /// Original object URL; file bytes never pass through the API server.
     pub download_url: String,

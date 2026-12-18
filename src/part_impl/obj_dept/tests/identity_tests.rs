@@ -156,17 +156,13 @@ fn source_record() -> ObjKeyRecord {
     }
 }
 
-// suffix(ArtworkExt)(positive,negative): arbitrary safe file suffixes are validated independently of physical keys.
+// suffix(ArtworkExt)(positive,negative): only the complete TAR.ZST suffix identifies an artwork archive.
 #[test]
-fn artwork_suffix_validation_preserves_case_and_rejects_path_fragments() {
-    for suffix in ["PSD", "zip", "archive_1-raw"] {
-        assert_eq!(
-            ArtworkExt::new(suffix).map(|ext| ext.as_str().to_owned()),
-            Ok(suffix.to_owned())
-        );
-    }
+fn artwork_suffix_requires_tar_zst() {
+    assert_eq!(ArtworkExt::new("tar.zst").unwrap().as_str(), "tar.zst");
 
-    for suffix in ["", "../png", "a/b", "a.png", "\nzip"] {
+    for suffix in ["", "zst", ".tar.zst", "TAR.ZST", "zip", "PSD", "../tar.zst"]
+    {
         assert!(ArtworkExt::new(suffix).is_err());
     }
 }

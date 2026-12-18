@@ -28,7 +28,7 @@ const artworkHash = (byte: number): string => btoa(String.fromCharCode(...new Ui
 const allocationBody = (byte: number, size = 1024) => ({
     artwork_hash: artworkHash(byte),
     new_byte_len: size,
-    ext: "zip",
+    ext: "tar.zst",
 });
 
 export async function runIt13Module(ctx: RunCtx): Promise<void> {
@@ -55,6 +55,7 @@ export async function runIt13Module(ctx: RunCtx): Promise<void> {
     }
 
     expectError(await ctx.sadmin.post<ErrorBody>(`${base}/alloc`, { ...allocationBody(1), ext: "../zip" }), 422, 2);
+    expectError(await ctx.sadmin.post<ErrorBody>(`${base}/alloc`, { ...allocationBody(1), ext: "zst" }), 422, 2);
 
     // AW2: signed direct upload capability and immediate optimistic availability.
     const allocated = expectSuccessData<ArtworkAllocation>(
@@ -81,6 +82,8 @@ export async function runIt13Module(ctx: RunCtx): Promise<void> {
     );
     assert.deepEqual(exported.artwork_version, allocated.artwork_version);
     assert.deepEqual(exported.artwork_hash, artworkHash(1));
+    assert.equal(exported.ext, "tar.zst");
+    assert.ok(new URL(exported.download_url).pathname.endsWith(`/${allocated.artwork_version}.tar.zst`));
     assert.ok(exported.download_url.includes("chapter_artwork/"));
     assert.ok(!exported.download_url.includes("cdn-cgi/image"));
 

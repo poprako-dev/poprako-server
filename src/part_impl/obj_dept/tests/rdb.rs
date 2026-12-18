@@ -498,7 +498,7 @@ pub async fn artwork_transactional_mark(shared: RdbCore) {
     let artwork_spec = ObjSlotSpec {
         dom: ChapterArtworkKey {
             chapter_id: ChapterId::new(chapter_id).unwrap(),
-            ext: ArtworkExt::new("zip").unwrap(),
+            ext: ArtworkExt::new("tar.zst").unwrap(),
         },
         hash: &[1; 32],
         content_type: "application/octet-stream",

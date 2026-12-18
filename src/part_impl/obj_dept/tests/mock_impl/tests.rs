@@ -577,20 +577,20 @@ async fn batch_slots_reject_duplicate_ids_before_mutation() {
     assert!(snapshot.obj_tasks.is_empty());
 }
 
-// artwork_key_mapping(ChapterArtwork)(positive): arbitrary safe suffixes retain their exact physical representation.
+// artwork_key_mapping(ChapterArtwork)(positive): the storage key retains the full archive suffix.
 #[test]
-fn artwork_key_mapping_preserves_safe_suffixes() {
+fn artwork_key_mapping_preserves_tar_zst() {
     use crate::part::obj_dept::ChapterArtwork;
     use crate::value::artwork::{ArtworkExt, ChapterArtworkKey};
     use ChapterId;
 
     let artwork_key = ChapterArtworkKey {
         chapter_id: ChapterId::new("chapter--00000000123").unwrap(),
-        ext: ArtworkExt::new("PSD").unwrap(),
+        ext: ArtworkExt::new("tar.zst").unwrap(),
     };
 
     assert_eq!(
         ChapterArtwork::forward(&artwork_key, 3).as_str(),
-        "chapter_artwork/chapter--00000000123/3.PSD"
+        "chapter_artwork/chapter--00000000123/3.tar.zst"
     );
 }
