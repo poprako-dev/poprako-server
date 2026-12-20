@@ -408,7 +408,7 @@ async fn list_infos(
     }
 
     let records = query
-        .order_by(f_updated_at.desc())
+        .order_by((f_updated_at.desc(), f_id.asc()))
         .offset(i64::from(offset))
         .limit(i64::from(limit.get()))
         .load::<TermInfoRecord>(conn)
