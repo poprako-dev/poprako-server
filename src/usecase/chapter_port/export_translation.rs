@@ -59,12 +59,12 @@ use crate::value::chapter_workflow_record::{
     ChapterWorkflowRecordOrigin, ChapterWorkflowRecordPayload,
 };
 
-// Borrows loaded chapter, page, and object data during synchronous assembly.
+// Carries the loaded chapter and format-specific inputs into assembly.
 struct ChapterExportSnapshot<'a> {
     // Chapter identity and the owned comic title moved into the native document.
     chapter_info: &'a ChapterInfo,
     // Comic title moved into the native export document.
-    comic_title: String,
+    comic_title: Option<String>,
 
     // Ordered content and source filenames from the same read snapshot.
     page_source_infos: &'a [PageSourceInfo],
@@ -74,7 +74,7 @@ struct ChapterExportSnapshot<'a> {
     raw_ident_infos: &'a [PageSourceRawIdentInfo],
 
     // Metadata used to render page image extensions without another lookup.
-    obj_metas: &'a HashMap<PageSourceId, ObjMeta<PageSourceImage>>,
+    obj_metas: Option<HashMap<PageSourceId, ObjMeta<PageSourceImage>>>,
 }
 
 /// Exports one chapter in every selected translation format.
@@ -121,12 +121,22 @@ where
     .run_on(repo)
     .await?;
 
-    let comic_info = GetComicInfo {
-        id: &chapter_info.comic_id,
-        incls: &[],
-    }
-    .run_on(repo)
-    .await?;
+    let comic_title = match formats.includes_poprako().then_some(()) {
+        //
+        Some(()) => {
+            //
+            let comic_info = GetComicInfo {
+                id: &chapter_info.comic_id,
+                incls: &[],
+            }
+            .run_on(repo)
+            .await?;
+
+            Some(comic_info.title)
+        }
+
+        None => None,
+    };
 
     let page_source_infos = ListPageSourceInfos {
         chapter_id: &chapter_info.id,
@@ -159,24 +169,34 @@ where
         None => Vec::new(),
     };
 
-    let page_source_image_ids = PageSourceImage::ids(&page_source_ids)?;
+    let obj_metas = match formats.includes_label_plus().then_some(()) {
+        //
+        Some(()) => {
+            //
+            let page_source_image_ids = PageSourceImage::ids(&page_source_ids)?;
 
-    let obj_metas =
-        ListObjMetas::<PageSourceImage>::new(&page_source_image_ids)
-            .run_on(obj_dept)
-            .await
-            .map_err(BaseError::from)?;
+            let metas =
+                ListObjMetas::<PageSourceImage>::new(&page_source_image_ids)
+                    .run_on(obj_dept)
+                    .await
+                    .map_err(BaseError::from)?;
+
+            Some(metas)
+        }
+
+        None => None,
+    };
 
     let snapshot = ChapterExportSnapshot {
         chapter_info: &chapter_info,
-        comic_title: comic_info.title,
+        comic_title,
         page_source_infos: &page_source_infos,
         unit_infos,
         raw_ident_infos: &raw_ident_infos,
-        obj_metas: &obj_metas,
+        obj_metas,
     };
 
-    let val = make_export_val(snapshot, formats, with_raw_ident);
+    let val = make_export_val(snapshot, with_raw_ident);
 
     persist_export_record(
         (nucl, repo),
@@ -193,7 +213,6 @@ where
 // Assembles requested exchange documents from the loaded export snapshot.
 fn make_export_val(
     snapshot: ChapterExportSnapshot<'_>,
-    formats: ExportFormatSpec,
     with_raw_ident: bool,
 ) -> ExportChapterTranslationsVal {
     //
@@ -229,8 +248,6 @@ fn make_export_val(
 
     let mut units_by_page_source_id = HashMap::<String, Vec<UnitInfo>>::new();
 
-    let mut ext_by_page_source_id = HashMap::<String, String>::new();
-
     for unit_info in unit_infos
         .into_iter()
         .filter(|unit_info| unit_info.hidden_at.is_none())
@@ -242,18 +259,7 @@ fn make_export_val(
             .push(unit_info);
     }
 
-    for page_source_info in page_source_infos {
-        //
-        if let Some(obj_meta) = obj_metas.get(page_source_info.id.as_str()) {
-            //
-            ext_by_page_source_id.insert(
-                page_source_info.id.clone(),
-                obj_meta.ext.suffix().to_owned(),
-            );
-        }
-    }
-
-    let poprako = formats.includes_poprako().then(|| {
+    let poprako = comic_title.map(|comic_title| {
         //
         make_native_document(
             chapter_info,
@@ -264,8 +270,15 @@ fn make_export_val(
     });
 
     ExportChapterTranslationsVal {
-        label_plus: formats.includes_label_plus().then(|| {
+        label_plus: obj_metas.map(|metas| {
             //
+            let ext_by_page_source_id = metas
+                .into_iter()
+                .map(|(id, meta)| {
+                    (String::from(id), meta.ext.suffix().to_owned())
+                })
+                .collect();
+
             chapter_translation_export_complex::make_label_plus(
                 page_source_infos,
                 &units_by_page_source_id,
