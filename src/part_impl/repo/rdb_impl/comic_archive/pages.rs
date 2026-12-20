@@ -8,6 +8,7 @@ use diesel_async::RunQueryDsl as _;
 
 use poprako_rdb_core::RdbConn;
 
+use crate::complex::unit::sequence as unit_sequence_complex;
 use crate::model::read::proj::comic_archive::ComicArchivePageSourceSnapshot;
 use crate::model::read::proj::page_source::PageSourceInfo;
 use crate::model::read::proj::unit::UnitInfo;
@@ -20,7 +21,7 @@ use crate::part_impl::repo::rdb_impl::schema::t_page_source::dsl::{
 use crate::part_impl::repo::rdb_impl::schema::t_unit::dsl::{
     f_page_source_id as unit_page_source_id, t_unit,
 };
-use crate::result::{BaseError, BaseRest};
+use crate::result::BaseRest;
 use crate::shared::result::diesel;
 
 /// Locks ordered source pages with their translation Units.
@@ -89,11 +90,15 @@ pub fn assemble_page_source_snapshots(
 
     for page_source_info in page_source_infos {
         //
-        let unordered_unit_infos = unit_infos_by_page
+        let mut unit_infos = unit_infos_by_page
             .remove(&page_source_info.id)
             .unwrap_or_default();
 
-        let mut unit_infos = order_unit_infos(unordered_unit_infos)?;
+        unit_sequence_complex::order_units(
+            &mut unit_infos,
+            |unit_info| unit_info.id.as_str(),
+            |unit_info| unit_info.next_id.as_deref(),
+        )?;
 
         unit_infos.retain(|unit_info| unit_info.hidden_at.is_none());
 
@@ -107,86 +112,4 @@ pub fn assemble_page_source_snapshots(
     }
 
     accept!(page_source_snapshots_by_chapter)
-}
-
-// Reorder chained unit infos by next_id links and return only visible units.
-fn order_unit_infos(unit_infos: Vec<UnitInfo>) -> BaseRest<Vec<UnitInfo>> {
-    //
-    if unit_infos.is_empty() {
-        return accept!(Vec::new());
-    }
-
-    let mut infos_by_id = unit_infos
-        .into_iter()
-        .map(|unit_info| (unit_info.id.clone(), unit_info))
-        .collect::<HashMap<_, _>>();
-
-    let mut predecessor_counts = infos_by_id
-        .keys()
-        .map(|id| (id.clone(), 0_usize))
-        .collect::<HashMap<_, _>>();
-
-    for unit_info in infos_by_id.values() {
-        //
-        let Some(next_id) = unit_info.next_id.as_ref() else {
-            continue;
-        };
-
-        if next_id == &unit_info.id {
-            return Err(corrupt_unit_chain_error());
-        }
-
-        let Some(predecessor_count) = predecessor_counts.get_mut(next_id)
-        else {
-            return Err(corrupt_unit_chain_error());
-        };
-
-        *predecessor_count += 1;
-
-        if *predecessor_count > 1 {
-            return Err(corrupt_unit_chain_error());
-        }
-    }
-
-    let head_ids = predecessor_counts
-        .iter()
-        .filter_map(|(id, count)| (*count == 0).then_some(id.as_str()))
-        .collect::<Vec<_>>();
-
-    let [head_id] = head_ids.as_slice() else {
-        return Err(corrupt_unit_chain_error());
-    };
-
-    let (mut current_id, mut visible_infos) = (
-        Some((*head_id).to_string()),
-        Vec::with_capacity(infos_by_id.len()),
-    );
-
-    while let Some(id) = current_id.as_ref() {
-        //
-        let Some(unit_info) = infos_by_id.remove(id) else {
-            return Err(corrupt_unit_chain_error());
-        };
-
-        current_id.clone_from(&unit_info.next_id);
-
-        if unit_info.hidden_at.is_none() {
-            visible_infos.push(unit_info);
-        }
-    }
-
-    if !infos_by_id.is_empty() {
-        return Err(corrupt_unit_chain_error());
-    }
-
-    accept!(visible_infos)
-}
-
-// Standardize chain-corruption failures for unit graph validation.
-fn corrupt_unit_chain_error() -> BaseError {
-    //
-    unrecoverable_error! {
-        message: "persisted Unit chain is corrupt".to_string();
-        "persisted Unit chain is corrupt",
-    }
 }
