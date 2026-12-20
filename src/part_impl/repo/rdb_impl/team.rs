@@ -34,8 +34,8 @@ impl Run<CreateTeam<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Submit a team create request through repository core to keep one call path.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &CreateTeam<'_>,
@@ -49,8 +49,8 @@ impl Run<GetTeamInfo<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Resolve a team read request by ID and return its details.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &GetTeamInfo<'_>,
@@ -64,8 +64,8 @@ impl Run<ListTeamInfos<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Return filtered and paginated team lists based on caller-provided criteria.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &ListTeamInfos<'_>,
@@ -79,8 +79,8 @@ impl Run<UpdateTeam<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Route team mutation data into the corresponding SQL update handler.
+    #[instrument(level = "info", skip_all)]
     async fn run(&self, oper: &UpdateTeam<'_>) -> BaseRest<()> {
         submit_query!(self.rdb_core, update_info, oper.repl)
     }
@@ -96,8 +96,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Persist a new team record within an open transaction and return persisted info.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -117,8 +117,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Apply either profile updates or avatar flag updates in current transaction.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -138,8 +138,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Load team info with record lock and exclusion rules for transactional safety.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -159,8 +159,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Acquire record lock for update sequencing before sensitive team writes.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -180,8 +180,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Atomically increment and return previous index for next workset reservation.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,

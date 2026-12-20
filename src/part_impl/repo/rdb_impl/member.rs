@@ -52,8 +52,8 @@ impl Run<ListMemberInfos<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Route list variants to the corresponding read-only query in the current repo.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &ListMemberInfos<'_>,
@@ -70,8 +70,8 @@ impl Run<GetMemberInfo<'_, '_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Resolve one member info by id through a submit-query read path.
+    #[instrument(level = "info", skip_all)]
     async fn run(&self, oper: &GetMemberInfo<'_, '_>) -> BaseRest<MemberInfo> {
         submit_query!(self.rdb_core, get_info_by_id, oper.id, oper.incls)
     }
@@ -87,8 +87,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Invoke `create` step with raw entry payload and return created info.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -110,8 +110,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Branch to nickname/role update path and execute inside the transaction.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -150,8 +150,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Execute list query within the transaction and return full member info set.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -174,8 +174,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Find one member-record mapping by both user and team identifiers.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -201,8 +201,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Fetch a member info with requested include options within the transaction.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -224,8 +224,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Execute exclusion-based member list variants inside the same tx context.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -245,8 +245,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Delete the member record for the provided identifier from the DB transaction.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,

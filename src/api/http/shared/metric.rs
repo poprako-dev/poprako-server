@@ -100,8 +100,8 @@ impl MetricMinute {
     }
 }
 
-#[derive(Default)]
 // One sliding bucket that stores request counters and latency for one minute.
+#[derive(Default)]
 struct MetricBucket {
     // Bucket minute key, used for modulo rotation.
     minute: u64,

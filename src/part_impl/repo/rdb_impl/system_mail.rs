@@ -163,8 +163,8 @@ impl Run<SendSystemMail<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Persist one outbound system mail entry in the request-scoped transaction.
+    #[instrument(level = "info", skip_all)]
     async fn run(&self, oper: &SendSystemMail<'_>) -> BaseRest<()> {
         submit_query!(self.rdb_core, send, oper.entry)
     }
@@ -175,8 +175,8 @@ impl Run<SendSystemMails<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Persist multiple outbound system mails in one request scope.
+    #[instrument(level = "info", skip_all)]
     async fn run(&self, oper: &SendSystemMails<'_>) -> BaseRest<()> {
         submit_query!(self.rdb_core, send_batch, oper.entries)
     }
@@ -187,8 +187,8 @@ impl Run<ListSystemMailInfos<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Query and return a paginated view of user-targeted system mails.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &ListSystemMailInfos<'_>,
@@ -202,8 +202,8 @@ impl Run<MarkSystemMailsRead<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Verify receiver ownership then set the target mail as read.
+    #[instrument(level = "info", skip_all)]
     async fn run(&self, oper: &MarkSystemMailsRead<'_>) -> BaseRest<()> {
         submit_query!(self.rdb_core, mark_read_batch, oper.ids, oper.user_id)
     }

@@ -132,8 +132,8 @@ pub struct TermInfoObj {
     pub source: String,
     /// Target-language translations.
     pub targets: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     /// Optional annotation; absent when the entry has no comment.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub comment: Option<String>,
 
     /// Identifier of the user who created this entry.

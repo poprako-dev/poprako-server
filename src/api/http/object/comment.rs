@@ -102,8 +102,8 @@ pub struct CommentInfoObj {
     pub team_id: String,
     /// Authoring user identifier.
     pub user_id: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
     /// Author user information, present when requested via inclusion options.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub user: Option<UserInfoObj>,
 
     /// Comment body text.

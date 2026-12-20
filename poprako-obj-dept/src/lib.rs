@@ -13,8 +13,8 @@ pub mod prom;
 /// Rest and error types for object operations.
 pub mod rest;
 
-#[cfg(feature = "rdb_impl")]
 /// Diesel-backed object contract.
+#[cfg(feature = "rdb_impl")]
 pub mod rdb_impl;
 
 #[cfg(test)]

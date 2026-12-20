@@ -249,8 +249,8 @@ impl Run<FindAssignmentInfo<'_, '_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Resolve assignment by chapter/user or user/comic and return optional payload.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &FindAssignmentInfo<'_, '_>,
@@ -288,8 +288,8 @@ impl Run<ListAssignmentInfos<'_, '_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Delegate list query composition to shared listing helper with filters.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &ListAssignmentInfos<'_, '_>,
@@ -303,8 +303,8 @@ impl Run<GetAssignmentInfo<'_, '_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Return one assignment info by id with requested include options.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &GetAssignmentInfo<'_, '_>,
@@ -323,8 +323,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Resolve assignment list query by delegating to list module in context transaction.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -344,8 +344,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Resolve one assignment by chapter/user or user/comic within the open transaction.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -395,8 +395,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // List assignments for a chapter while applying exclusion filters under lock.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -416,8 +416,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Insert a new assignment record and return created assignment information.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -437,8 +437,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Apply role updates to an assignment and return the refreshed record.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -473,8 +473,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Remove assignments by id or by chapter inside an active transaction.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,

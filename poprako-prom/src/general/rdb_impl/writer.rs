@@ -1,7 +1,7 @@
 /// Expands the typed item and transactional producer for one table.
+// Expands transactional deferred-task writers.
 #[doc(hidden)]
 #[macro_export]
-// Expands transactional deferred-task writers.
 macro_rules! __general_prom_writer {
     ($writer:ident, $table:ident, $write_level:ty, $error:ty) => {
         /// Schema-bound insertion values and claimed attempts.

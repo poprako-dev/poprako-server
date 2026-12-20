@@ -97,9 +97,9 @@ pub fn classify(
 }
 
 /// Expands one typed RDB object handler.
+// Expands the typed RDB object handler selected by manifest dispatch.
 #[doc(hidden)]
 #[macro_export]
-// Expands the typed RDB object handler selected by manifest dispatch.
 macro_rules! handle_obj_dept_task {
     ($core:expr, $pool:expr, $task:expr, $obj:ty, $obj_mod:ident $(,)?) => {{
         use ::poprako_obj_dept::pool::ObjDeptPool as _;

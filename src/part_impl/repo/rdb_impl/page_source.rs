@@ -139,8 +139,8 @@ impl Run<GetPageSourceInfo<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Fetch one page by id via shared repository dispatch.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &GetPageSourceInfo<'_>,
@@ -153,8 +153,8 @@ impl Run<GetPageSourceUnitScope<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Loads the minimal PageSource scope needed by Unit operations.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &GetPageSourceUnitScope<'_>,
@@ -168,8 +168,8 @@ impl Run<ListPageSourceInfos<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // List page infos for a chapter using the chapter id filter.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &ListPageSourceInfos<'_>,
@@ -183,8 +183,8 @@ impl Run<ListFirstPageSourceInfos<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Preload first-page info for each requested chapter id in one query batch.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &ListFirstPageSourceInfos<'_>,
@@ -202,9 +202,8 @@ impl Run<ListPageSourceUnitDiffStats<'_>> for RdbRepo {
     // Error type for the Chapter proofread-diff PageSource query.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
-    //
     // Lists matching PageSource text statistics in stable Chapter PageSource order.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &ListPageSourceUnitDiffStats<'_>,
@@ -217,9 +216,8 @@ impl Run<ListPageSourceUnitFlaggedStats<'_>> for RdbRepo {
     // Error type for the Chapter flagged Unit PageSource query.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
-    //
     // Lists matching PageSource flagged Unit statistics in stable Chapter PageSource order.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &ListPageSourceUnitFlaggedStats<'_>,
@@ -238,8 +236,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Read one page record in context and convert it into `PageSourceInfo`.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -259,8 +257,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Loads the minimal PageSource scope from the active transaction.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -280,8 +278,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Load all pages under a chapter id directly from the transactional connection.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -301,8 +299,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Read pages for a chapter while applying exclusion rules for deleted records.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -321,8 +319,8 @@ where
 
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
-    #[instrument(level = "info", skip_all)]
     // Load page detail under excluded-read options and return mapped `PageSourceInfo`.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -342,8 +340,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Locks and loads the minimal PageSource scope used by Unit edits.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -362,8 +360,8 @@ where
 
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
-    #[instrument(level = "info", skip_all)]
     // Apply counter synchronization payload to page-level aggregates.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -383,8 +381,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Move current indexes aside before the manifest batch applies final indexes.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -404,8 +402,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Apply all final page identities and indexes with one typed batch upsert.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -424,8 +422,8 @@ where
 
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
-    #[instrument(level = "info", skip_all)]
     // Delete pages by chapter or explicit IDs within the active transaction.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,

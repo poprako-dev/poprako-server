@@ -1,7 +1,7 @@
 /// Expands a Send delivery adapter around a concrete transaction coordinator.
+// Expands a Send delivery adapter around a concrete transaction coordinator.
 #[doc(hidden)]
 #[macro_export]
-// Expands a Send delivery adapter around a concrete transaction coordinator.
 macro_rules! __general_prom_delivery {
     ($delivery:ident, $repo:ident, $nucl:ty, $claim_level:ty, $error:ty) => {
         /// Consumer delivery bound to the application's task coordinator.

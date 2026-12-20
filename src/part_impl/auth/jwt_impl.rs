@@ -218,8 +218,8 @@ impl TokenAuth for JwtAuth {
 }
 
 /// Internal JWT claim structure used for token signing.
-#[derive(Serialize)]
 // Holds JWT standard + app-specific claim fields emitted by the signer.
+#[derive(Serialize)]
 struct SignClaims<'a> {
     // JWT standard subject claim carrying the user primary key.
     sub: &'a str,
@@ -238,8 +238,8 @@ struct SignClaims<'a> {
 }
 
 /// Decoded JWT token claims containing user identification.
-#[derive(Deserialize)]
 // Exposes the user identifier after verifying a token.
+#[derive(Deserialize)]
 struct TokenClaims {
     // User primary key recovered from the payload.
     user_id: String,

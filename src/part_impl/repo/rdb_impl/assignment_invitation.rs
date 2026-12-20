@@ -29,9 +29,9 @@ impl Run<ListAssignmentInvitationInfos<'_>> for RdbRepo {
     // Non-transactional path that lists invitation infos for a list spec.
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
-    #[instrument(level = "info", skip_all)]
     // Delegate to `submit_query!` to run the list query outside transaction
     // boundaries and return all matching invitation summaries.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &ListAssignmentInvitationInfos<'_>,
@@ -44,8 +44,8 @@ impl Run<GetAssignmentInvitationInfo<'_>> for RdbRepo {
     // Non-transactional path for loading one invitation info by id.
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
-    #[instrument(level = "info", skip_all)]
     // Dispatch a single-id fetch through submit-query macro and return full info.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &GetAssignmentInvitationInfo<'_>,
@@ -63,8 +63,8 @@ where
 
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
-    #[instrument(level = "info", skip_all)]
     // Execute creation in the provided DB context and return created info payload.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -83,8 +83,8 @@ where
 
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
-    #[instrument(level = "info", skip_all)]
     // Route a non-code lookup to `step_impl` and load exactly one record.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -103,8 +103,8 @@ where
 
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
-    #[instrument(level = "info", skip_all)]
     // Fetch by raw code and keep exclusion semantics required by this branch.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -123,8 +123,8 @@ where
 
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
-    #[instrument(level = "info", skip_all)]
     // Perform state update for the given invitation id within the current tx.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -144,8 +144,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Purge expired invitation entries identified by invitation id.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -160,8 +160,8 @@ impl Run<PurgeExpiredAssignmentInvitation<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Delegate expiration purge to a shared query execution helper.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &PurgeExpiredAssignmentInvitation<'_>,
@@ -181,8 +181,8 @@ where
 
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
-    #[instrument(level = "info", skip_all)]
     // Branch on request variant and execute the matching deletion statement.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
