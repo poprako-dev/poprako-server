@@ -5,6 +5,39 @@ const CHAPTER_ID: &str = "chapter--00000000001";
 const SOURCE_ID: &str = "page_source--00000000001";
 const SOURCE_2_ID: &str = "page_source--00000000002";
 
+// Only LabelPlus needs image metadata to derive filenames.
+#[tokio::test]
+async fn native_export_skips_unreadable_image_metadata() {
+    let mock = Mock::new();
+
+    seed_scope(&mock);
+
+    mock.seed_page_source_image_obj(SOURCE_ID, "invalid");
+
+    let native = export_translation(
+        (&mock, &mock, &mock),
+        token(USER_ID),
+        CHAPTER_ID.into(),
+        ExportFormatSpec::POPRAKO,
+        false,
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(native.poprako.unwrap().comic_title, "Pop Comic");
+
+    let label_plus = export_translation(
+        (&mock, &mock, &mock),
+        token(USER_ID),
+        CHAPTER_ID.into(),
+        ExportFormatSpec::LABEL_PLUS,
+        false,
+    )
+    .await;
+
+    assert!(label_plus.is_err());
+}
+
 // export_visibility(export_translation)(positive): every format preserves visible chain order and contiguous indexes across hidden history.
 #[tokio::test]
 async fn export_formats_share_visible_units_and_contiguous_indexes() {

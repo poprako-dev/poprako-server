@@ -133,8 +133,8 @@ pub struct AnnouncementInfoObj {
     pub team_id: String,
     /// Authoring user identifier.
     pub user_id: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
     /// Authoring user information, omitted when not requested.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub user: Option<UserInfoObj>,
 
     /// Announcement title.

@@ -130,11 +130,11 @@ pub struct AssignmentInfoObj {
     /// Assigned user identifier.
     pub user_id: String,
 
-    #[serde(skip_serializing_if = "Option::is_none")]
     /// Resolved user information, when included.
-    pub user: Option<UserInfoObj>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub user: Option<UserInfoObj>,
     /// Resolved chapter information, when included.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub chapter: Option<ChapterInfoObj>,
 
     /// Worker role mask assigned to this user for the chapter; excludes ADMIN.

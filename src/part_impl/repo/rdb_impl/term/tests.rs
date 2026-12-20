@@ -311,6 +311,32 @@ async fn verify_bulk_upsert(
     assert!(bulk_terms.iter().all(|term_info| {
         term_info.updated_at == first_bulk_term.updated_at
     }));
+
+    // Page across one shared update timestamp in deterministic ID order.
+    let mut listed_ids = Vec::new();
+
+    for offset in [0, 100] {
+        let page = repo
+            .run(&ListTermInfos::Query {
+                termbase_id: &entry.id,
+                fuzzy_source: Some("Bulk "),
+                offset,
+                limit: PubListLimit::new(100).unwrap(),
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(page.len(), 100);
+
+        listed_ids.extend(page.into_iter().map(|term| term.id));
+    }
+
+    assert!(
+        listed_ids
+            .iter()
+            .eq(bulk_updates.iter().map(|term| &term.id))
+    );
+
     bulk_updates
 }
 

@@ -36,9 +36,9 @@ impl Run<GetChapterInfo<'_, '_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Execute chapter lookup through shared query submission so non-transactional callers
     // always reuse the same entry point and error path.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &GetChapterInfo<'_, '_>,
@@ -52,8 +52,8 @@ impl Run<ListChapterInfos<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Load chapter info list by specification, keeping read-only behavior at repository level.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &ListChapterInfos<'_>,
@@ -67,8 +67,8 @@ impl Run<FindPinnedChapterInfo<'_, '_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Resolve at-most-one pinned chapter for a comic and include requested relations.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &FindPinnedChapterInfo<'_, '_>,
@@ -88,9 +88,8 @@ impl Run<ListPinnedChapterInfos<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
-    //
     // Collect pinned chapter info for multiple comics.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &ListPinnedChapterInfos<'_>,
@@ -109,8 +108,8 @@ impl Run<StartChapterStage<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Enter a chapter state transition request and return whether any record changed.
+    #[instrument(level = "info", skip_all)]
     async fn run(&self, oper: &StartChapterStage<'_>) -> BaseRest<bool> {
         submit_query!(self.rdb_core, start_stage, oper.id, oper.stage)
     }
@@ -121,8 +120,8 @@ impl Run<CompleteChapterRawProvide<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Mark a chapter as ready for downstream raw provide workflow.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &CompleteChapterRawProvide<'_>,
@@ -141,8 +140,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Starts the requested pending stage inside the caller-owned transaction.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -162,8 +161,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Execute the same raw-provide completion query inside the open transaction.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -183,8 +182,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Read chapter detail in transaction and return hydrated model data.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -204,8 +203,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Fetch chapter info with exclusion rules applied on top of includes.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -225,8 +224,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Locks and loads the minimal Chapter scope owning the requested PageSource.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -246,8 +245,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Return all chapter infos under exclusion mode for one comic context.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -267,8 +266,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Lock all chapters under a comic for a transactional edit window.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -288,8 +287,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Resolve pinned chapter for a comic inside context and preserve include filters.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -311,8 +310,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Insert a new chapter record and return persisted chapter payload.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -332,8 +331,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Apply mutable chapter fields and return only success/failure.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -353,8 +352,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Move chapter lifecycle state atomically inside the open transaction.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -374,8 +373,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Persist page and unit counters used by progress and rendering logic.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -395,8 +394,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Apply signed unit counter drift to a chapter while preserving previous totals.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -416,8 +415,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Clear previous pinned chapters for the comic, excluding current target.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,

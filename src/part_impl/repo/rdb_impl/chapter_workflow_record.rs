@@ -73,8 +73,8 @@ impl Run<ListChapterWorkflowRecordInfos<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Lists a page using an independent query connection.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &ListChapterWorkflowRecordInfos<'_>,
@@ -93,8 +93,8 @@ where
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Inserts all records inside the caller-owned transaction.
+    #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
@@ -108,8 +108,8 @@ impl Run<CreateChapterWorkflowRecords<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
 
-    #[instrument(level = "info", skip_all)]
     // Inserts all records using an independent query connection.
+    #[instrument(level = "info", skip_all)]
     async fn run(
         &self,
         oper: &CreateChapterWorkflowRecords<'_>,

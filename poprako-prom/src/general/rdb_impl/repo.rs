@@ -1,7 +1,7 @@
 /// Expands the typed delivery operations for one table.
+// Expands typed task lifecycle repository operations.
 #[doc(hidden)]
 #[macro_export]
-// Expands typed task lifecycle repository operations.
 macro_rules! __general_prom_repo {
     (
         $repo:ident, $table:ident, $write_level:ty, $claim_level:ty, $error:ty

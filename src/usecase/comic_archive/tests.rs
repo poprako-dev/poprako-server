@@ -265,6 +265,23 @@ async fn archive_retains_comic_marker_queues_images_and_deletes_children() {
 
     seed_archive_scope(&mock, RoleMask::from(RoleField::ADMIN));
 
+    // Removing the hidden tail before chain validation would break the visible link.
+    {
+        let mut state = mock.state.lock().unwrap();
+
+        let visible = state.units.first_mut().unwrap();
+
+        let hidden = UnitInfo {
+            id: "unit--00000000002".into(),
+            hidden_at: Some(visible.updated_at),
+            ..visible.clone()
+        };
+
+        visible.next_id = Some(hidden.id.clone());
+
+        state.units.push(hidden);
+    }
+
     let (cover_key, page_source_key) = seed_archive_objs(&mock);
 
     let archive_comic_val =
@@ -509,7 +526,11 @@ fn assert_archive_payload(payload: &str) {
 
     let archived_page = archived_chapter.get("pages").unwrap().get(0).unwrap();
 
-    let archived_unit = archived_page.get("units").unwrap().get(0).unwrap();
+    let units = archived_page.get("units").unwrap().as_array().unwrap();
+
+    assert_eq!(units.len(), 1);
+
+    let archived_unit = units.first().unwrap();
 
     assert_eq!(
         (*archived_comic_payload.get("source_comic_id").unwrap()),

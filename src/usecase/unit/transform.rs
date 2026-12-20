@@ -65,6 +65,7 @@ struct TransformScope {
     unit_infos: Vec<UnitInfo>,
 }
 
+/// Transforms one Unit text field across selected Units in a Chapter.
 #[instrument(
     level = "info",
     skip(nucl, repo, token, instr),
@@ -74,7 +75,6 @@ struct TransformScope {
         unit_count = instr.units.len(),
     ),
 )]
-/// Transforms one Unit text field across selected Units in a Chapter.
 pub async fn transform<N, C, R>(
     (nucl, repo): (&N, &R),
     token: UserToken,

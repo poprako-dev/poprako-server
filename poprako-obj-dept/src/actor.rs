@@ -1,7 +1,7 @@
 //! Single object-task actor lifecycle.
 
-#[cfg(feature = "rdb_impl")]
 /// RDB-backed handler support.
+#[cfg(feature = "rdb_impl")]
 pub mod rdb_impl;
 
 #[cfg(test)]

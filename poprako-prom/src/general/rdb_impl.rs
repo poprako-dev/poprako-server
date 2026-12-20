@@ -209,8 +209,8 @@ pub fn diesel_error(source: diesel::result::Error) -> PromError {
 ///     error: BaseError,
 /// }
 /// ```
-#[macro_export]
 // Expands application-owned typed task storage and delivery adapters.
+#[macro_export]
 macro_rules! rdb_general_prom {
     (
         writer: $writer:ident,

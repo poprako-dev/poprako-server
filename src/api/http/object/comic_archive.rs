@@ -15,8 +15,8 @@ use crate::data::val::comic_archive::{
 #[cfg_attr(feature = "swagger", derive(IntoParams))]
 #[cfg_attr(feature = "swagger", into_params(parameter_in = Query))]
 pub struct ExportComicArchivesQuery {
-    #[serde(default)]
     /// UTC month slots in `YYYY-MM` format to filter archives by.
+    #[serde(default)]
     pub month: Vec<String>,
 }
 

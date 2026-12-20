@@ -106,8 +106,8 @@ impl R2ObjDeptPool {
 }
 
 impl ObjDeptPoolView for R2ObjDeptPool {
-    #[instrument(level = "info", skip_all)]
     // Generates the original and Cloudflare-resized object URLs.
+    #[instrument(level = "info", skip_all)]
     async fn gen_urls(
         &self,
         key: &ObjPath,
@@ -119,8 +119,8 @@ impl ObjDeptPoolView for R2ObjDeptPool {
         build_obj_urls(&self.domain, key, spec)
     }
 
-    #[instrument(level = "info", skip_all)]
     // Checks whether one object exists in R2.
+    #[instrument(level = "info", skip_all)]
     async fn has(&self, key: &ObjPath) -> ObjDeptRest<bool> {
         //
         let key = key.as_str();
@@ -159,8 +159,8 @@ impl ObjDeptPoolView for R2ObjDeptPool {
 }
 
 impl ObjDeptPool for R2ObjDeptPool {
-    #[instrument(level = "info", skip_all)]
     // Generates one signed upload capability.
+    #[instrument(level = "info", skip_all)]
     async fn gen_slot(
         &self,
         key: &ObjPath,
@@ -246,8 +246,8 @@ impl ObjDeptPool for R2ObjDeptPool {
         })
     }
 
-    #[instrument(level = "info", skip_all)]
     // Deletes one object idempotently.
+    #[instrument(level = "info", skip_all)]
     async fn del(&self, key: &ObjPath) -> ObjDeptRest<()> {
         //
         let key = key.as_str();

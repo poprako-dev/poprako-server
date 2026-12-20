@@ -114,8 +114,8 @@ impl<R> EventBusActor<R> {
         EventBusActorDesc { token, task }
     }
 
-    #[instrument(level = "info", skip_all)]
     /// Runs the event consumer loop, dispatching events until a shutdown signal is received.
+    #[instrument(level = "info", skip_all)]
     pub async fn run<C>(mut self)
     where
         C: Context + Send,

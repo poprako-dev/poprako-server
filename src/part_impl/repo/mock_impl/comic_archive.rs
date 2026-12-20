@@ -1,14 +1,12 @@
 //! In-memory comic archive repository operations for use-case tests.
-use std::collections::HashMap;
-
 use poprako_orchestra::Step;
 use tracing::instrument;
 
+use crate::complex::unit::sequence as unit_sequence_complex;
 use crate::model::read::proj::comic_archive::{
     ComicArchiveChapterSnapshot, ComicArchivePageArtworkSnapshot,
     ComicArchivePageSourceSnapshot, ComicArchivePayload, ComicArchiveSnapshot,
 };
-use crate::model::read::proj::unit::UnitInfo;
 use crate::model::write::comic_archive::ComicArchiveEntry;
 use crate::part::nucl::ReptRead;
 use crate::part::repo::oper::comic_archive::{
@@ -19,77 +17,6 @@ use crate::part_impl::repo::mock_impl::{
     Mock, MockContext, expected, unrecoverable,
 };
 use crate::result::{BaseError, BaseRest};
-
-fn order_unit_infos(unit_infos: Vec<UnitInfo>) -> BaseRest<Vec<UnitInfo>> {
-    //
-    if unit_infos.is_empty() {
-        return accept!(Vec::new());
-    }
-
-    let mut infos_by_id = unit_infos
-        .into_iter()
-        .map(|unit_info| (unit_info.id.clone(), unit_info))
-        .collect::<HashMap<_, _>>();
-
-    let mut predecessor_counts = infos_by_id
-        .keys()
-        .map(|id| (id.clone(), 0_usize))
-        .collect::<HashMap<_, _>>();
-
-    for unit_info in infos_by_id.values() {
-        //
-        let Some(next_id) = unit_info.next_id.as_ref() else {
-            continue;
-        };
-
-        if next_id == &unit_info.id {
-            return Err(unrecoverable("persisted Unit chain is corrupt"));
-        }
-
-        let Some(predecessor_count) = predecessor_counts.get_mut(next_id)
-        else {
-            return Err(unrecoverable("persisted Unit chain is corrupt"));
-        };
-
-        *predecessor_count += 1;
-
-        if *predecessor_count > 1 {
-            return Err(unrecoverable("persisted Unit chain is corrupt"));
-        }
-    }
-
-    let head_ids = predecessor_counts
-        .iter()
-        .filter_map(|(id, count)| (*count == 0).then_some(id.as_str()))
-        .collect::<Vec<_>>();
-
-    let [head_id] = head_ids.as_slice() else {
-        return Err(unrecoverable("persisted Unit chain is corrupt"));
-    };
-
-    let mut current_id = Some((*head_id).to_string());
-
-    let mut visible_infos = Vec::with_capacity(infos_by_id.len());
-
-    while let Some(id) = current_id {
-        //
-        let Some(unit_info) = infos_by_id.remove(&id) else {
-            return Err(unrecoverable("persisted Unit chain is corrupt"));
-        };
-
-        current_id = unit_info.next_id.clone();
-
-        if unit_info.hidden_at.is_none() {
-            visible_infos.push(unit_info);
-        }
-    }
-
-    if !infos_by_id.is_empty() {
-        return Err(unrecoverable("persisted Unit chain is corrupt"));
-    }
-
-    accept!(visible_infos)
-}
 
 impl Step<ListComicArchivePayloads<'_>, MockContext> for Mock {
     // Export metadata and payloads share the caller's snapshot.
@@ -177,7 +104,7 @@ fn page_source_snapshots(
         .cloned()
         .map(|page_source_info| {
             //
-            let unordered_unit_infos = context
+            let mut unit_infos = context
                 .state
                 .units
                 .iter()
@@ -185,9 +112,13 @@ fn page_source_snapshots(
                     unit_info.page_source_id == page_source_info.id
                 })
                 .cloned()
-                .collect();
+                .collect::<Vec<_>>();
 
-            let mut unit_infos = order_unit_infos(unordered_unit_infos)?;
+            unit_sequence_complex::order_units(
+                &mut unit_infos,
+                |unit_info| unit_info.id.as_str(),
+                |unit_info| unit_info.next_id.as_deref(),
+            )?;
 
             unit_infos.retain(|unit_info| unit_info.hidden_at.is_none());
 

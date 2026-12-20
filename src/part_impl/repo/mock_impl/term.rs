@@ -1,6 +1,4 @@
 //! In-memory terminology-entry repository operations.
-use std::cmp::Reverse;
-
 use poprako_orchestra::{Run, Step};
 use tracing::instrument;
 
@@ -64,7 +62,12 @@ fn list_infos(
         });
     }
 
-    term_infos.sort_by_key(|right| Reverse(right.updated_at));
+    term_infos.sort_by(|left, right| {
+        right
+            .updated_at
+            .cmp(&left.updated_at)
+            .then_with(|| left.id.cmp(&right.id))
+    });
 
     term_infos
         .into_iter()
