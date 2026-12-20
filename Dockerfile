@@ -2,10 +2,8 @@ FROM rust:1.95.0-alpine3.22 AS builder
 
 WORKDIR /work
 
-# Keep optimized code and thin LTO, but allow parallel code generation.
 # Each source build starts from the dependency layer, not a previous app build.
-ENV CARGO_INCREMENTAL=0 \
-    CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+ENV CARGO_INCREMENTAL=0
 
 RUN apk add --no-cache \
     build-base \
