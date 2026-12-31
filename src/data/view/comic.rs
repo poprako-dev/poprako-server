@@ -48,6 +48,8 @@ pub struct ComicInfoView {
     pub team: Option<TeamInfoView>,
     /// Resolved creator profile, included when the `creator` expansion option is requested.
     pub creator: Option<UserInfoView>,
+    /// Ordered tags, empty when requested but absent.
+    pub tags: Option<Vec<String>>,
 
     /// Timestamp of the most recent activity on the comic, in milliseconds since Unix epoch.
     pub last_active_at: i64,
@@ -94,6 +96,7 @@ impl ComicInfoView {
             workset,
             team,
             creator,
+            tags: model.tags,
             last_active_at: model.last_active_at.to_unix_milli(),
             is_archived: model.archived_at.is_some(),
             archived_at: model

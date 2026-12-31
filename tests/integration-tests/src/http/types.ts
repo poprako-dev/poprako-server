@@ -35,6 +35,7 @@ export interface WorksetInfoView {
 }
 
 export interface ComicInfoView {
+    tags?: string[];
     id: string;
     workset_id: string;
     index: number;
@@ -274,6 +275,7 @@ export interface UnitTransformInput {
 }
 
 export interface MemberInfoView {
+    tags?: string[];
     id: string;
     user_id: string;
     nickname: string;
@@ -282,6 +284,21 @@ export interface MemberInfoView {
     user: UserInfoView | null;
     team: TeamInfoView | null;
     roles: number;
+    working_state?: "idle" | "busy";
+}
+
+export interface MemberParticipationInfoView {
+    assignment_id: string;
+    chapter_id: string;
+    chapter_index: number;
+    chapter_subtitle: string;
+    comic_id: string;
+    comic_title: string;
+    roles: Array<{
+        role: number;
+        assigned_at: number;
+        completed_at: number | null;
+    }>;
 }
 
 export interface MemberInvitationInfoView {

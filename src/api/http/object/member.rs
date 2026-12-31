@@ -11,12 +11,15 @@ use crate::api::http::object::team::TeamInfoObj;
 use crate::api::http::object::user::UserInfoObj;
 use crate::api::http::result::Wire;
 use crate::data::instr::member::{
-    CreateMemberInstr, JoinTeamInstr, ListMemberInfosInstr,
+    CreateMemberInstr, JoinTeamInstr, ListMemberInfosInstr, PutMemberTagsInstr,
     UpdateMemberRolesInstr,
 };
 use crate::data::val::member::CreateMemberVal;
-use crate::data::view::member::MemberInfoView;
-use crate::value::member::MemberInclOpt;
+use crate::data::view::member::{
+    MemberInfoView, MemberParticipationInfoView,
+    MemberParticipationRoleInfoView,
+};
+use crate::value::member::{MemberInclOpt, MemberWorkingState};
 use crate::value::pagination::PubListLimit;
 use crate::value::role::{RoleField, RoleMask};
 
@@ -70,7 +73,8 @@ impl From<JoinTeamBody> for JoinTeamInstr {
 /// - `team_id`: list members of that team, optionally narrowed by `qid`,
 ///   `fuzzy_nickname`, and/or `role`; provided filters combine with AND.
 ///
-/// `incl` embeds related rows (`user`, `team`).
+/// `incl` embeds related rows (`user`, `team`) and `working_state` when the
+/// caller is authorized to see the workload in each membership's team.
 ///
 /// Example: `/api/v1/members?team_id=t_1&fuzzy_nickname=al&role=1&incl=user&offset=0&limit=20`.
 #[derive(Debug, Deserialize)]
@@ -97,7 +101,7 @@ pub struct ListMemberInfosQuery {
     /// bit; composite values are rejected.
     pub role: Option<RoleField>,
 
-    /// Related rows to embed. Repeatable. Values: `user`, `team`.
+    /// Related rows to embed. Repeatable. Values: `user`, `team`, `working_state`, `tags`.
     #[serde(default)]
     pub incl: Vec<MemberInclOpt>,
 
@@ -194,6 +198,13 @@ pub struct MemberInfoObj {
 
     /// Bitmask of roles assigned to this member.
     pub roles: RoleMask,
+
+    /// Current team workload, included when requested and authorized.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub working_state: Option<MemberWorkingState>,
+    /// Ordered tags, empty when requested but absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tags: Option<Vec<String>>,
 }
 
 impl From<MemberInfoView> for MemberInfoObj {
@@ -208,6 +219,97 @@ impl From<MemberInfoView> for MemberInfoObj {
             user: value.user.map(std::convert::Into::into),
             team: value.team.map(std::convert::Into::into),
             roles: value.roles,
+            tags: value.tags,
+            working_state: value.working_state,
+        }
+    }
+}
+
+/// Optional includes for fetching one membership.
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "swagger", derive(IntoParams))]
+#[cfg_attr(feature = "swagger", into_params(parameter_in = Query))]
+pub struct GetMemberInfoQuery {
+    /// Related data to embed. Repeatable. Values: `user`, `team`, `working_state`, `tags`.
+    #[serde(default)]
+    pub incl: Vec<MemberInclOpt>,
+}
+
+/// Pagination and filtering for a member's team participation.
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "swagger", derive(IntoParams))]
+#[cfg_attr(feature = "swagger", into_params(parameter_in = Query))]
+pub struct ListMemberParticipationsQuery {
+    /// Return only assignments with at least one unfinished role.
+    #[serde(default)]
+    pub unfinished_only: bool,
+
+    /// Pagination offset.
+    pub offset: u32,
+
+    /// Maximum number of assignments to return.
+    pub limit: PubListLimit,
+}
+
+/// A role participation record on one chapter assignment.
+#[derive(Serialize)]
+#[cfg_attr(feature = "swagger", derive(ToSchema))]
+pub struct MemberParticipationRoleInfoObj {
+    /// The role assigned to the member.
+    pub role: RoleField,
+    /// Stored assignment timestamp for the current role, in Unix milliseconds.
+    /// Replacing assignment roles can refresh this timestamp.
+    pub assigned_at: i64,
+    /// Current workflow stage completion in Unix milliseconds, or publication time
+    /// if publication closed the role. Null while the role remains unfinished.
+    pub completed_at: Option<i64>,
+}
+
+impl From<MemberParticipationRoleInfoView> for MemberParticipationRoleInfoObj {
+    // Convert the view into its wire representation.
+    fn from(value: MemberParticipationRoleInfoView) -> Self {
+        Self {
+            role: value.role,
+            assigned_at: value.assigned_at,
+            completed_at: value.completed_at,
+        }
+    }
+}
+
+/// A member's participation in one chapter assignment.
+#[derive(Serialize)]
+#[cfg_attr(feature = "swagger", derive(ToSchema))]
+pub struct MemberParticipationInfoObj {
+    /// Assignment identifier.
+    pub assignment_id: String,
+
+    /// Chapter identifier.
+    pub chapter_id: String,
+    /// Chapter number.
+    pub chapter_index: usize,
+    /// Chapter subtitle.
+    pub chapter_subtitle: String,
+
+    /// Comic identifier.
+    pub comic_id: String,
+    /// Comic title.
+    pub comic_title: String,
+
+    /// Assigned roles and their current completion timestamps.
+    pub roles: Vec<MemberParticipationRoleInfoObj>,
+}
+
+impl From<MemberParticipationInfoView> for MemberParticipationInfoObj {
+    // Convert the view and its role rows into wire objects.
+    fn from(value: MemberParticipationInfoView) -> Self {
+        Self {
+            assignment_id: value.assignment_id,
+            chapter_id: value.chapter_id,
+            chapter_index: value.chapter_index,
+            chapter_subtitle: value.chapter_subtitle,
+            comic_id: value.comic_id,
+            comic_title: value.comic_title,
+            roles: value.roles.into_iter().map(Into::into).collect(),
         }
     }
 }
@@ -232,7 +334,7 @@ impl Wire for MemberInfoView {
 #[cfg_attr(feature = "swagger", into_params(parameter_in = Query))]
 #[cfg_attr(test, derive(Debug))]
 pub struct MemberMeListQuery {
-    /// Related rows to embed. Repeatable. Values: `user`, `team`.
+    /// Related data to embed. Repeatable. Values: `user`, `team`, `working_state`, `tags`.
     #[serde(default)]
     pub incl: Vec<MemberInclOpt>,
 
@@ -241,4 +343,20 @@ pub struct MemberMeListQuery {
 
     /// Maximum number of items to return.
     pub limit: PubListLimit,
+}
+
+/// Replace the entire ordered collection of member tags.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "swagger", derive(ToSchema))]
+pub struct PutMemberTagsBody {
+    /// Ordered, unique strings. An empty array clears the tags.
+    #[cfg_attr(feature = "swagger", schema(value_type = HashSet<String>))]
+    pub tags: Vec<String>,
+}
+
+impl From<PutMemberTagsBody> for PutMemberTagsInstr {
+    // Convert the wire body into the use-case input.
+    fn from(value: PutMemberTagsBody) -> Self {
+        Self { tags: value.tags }
+    }
 }

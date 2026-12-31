@@ -77,3 +77,52 @@ fn member_me_query_rejects_limit_outside_public_range() {
         assert_eq!(rejection.into_response().status(), StatusCode::BAD_REQUEST);
     }
 }
+
+fn parse_get_member_query(query: &str) -> GetMemberInfoQuery {
+    let uri = ["http://localhost/members/m_1?", query]
+        .concat()
+        .parse::<Uri>()
+        .unwrap();
+
+    Query::<GetMemberInfoQuery>::try_from_uri(&uri).unwrap().0
+}
+
+#[test]
+fn get_member_query_accepts_working_state_include() {
+    let query = parse_get_member_query("incl=working_state&incl=user");
+
+    assert_eq!(
+        query.incl,
+        [MemberInclOpt::WorkingState, MemberInclOpt::User]
+    );
+}
+
+#[test]
+fn participation_query_defaults_unfinished_filter_to_false() {
+    let uri = "http://localhost/members/m_1/participations?offset=0&limit=20"
+        .parse::<Uri>()
+        .unwrap();
+
+    let query = Query::<ListMemberParticipationsQuery>::try_from_uri(&uri)
+        .unwrap()
+        .0;
+
+    assert!(!query.unfinished_only);
+}
+
+#[test]
+fn participation_query_parses_unfinished_filter_and_pagination() {
+    let uri = "http://localhost/members/m_1/participations?unfinished_only=true&offset=10&limit=5"
+        .parse::<Uri>()
+        .unwrap();
+
+    let query = Query::<ListMemberParticipationsQuery>::try_from_uri(&uri)
+        .unwrap()
+        .0;
+
+    assert!(query.unfinished_only);
+
+    assert_eq!(query.offset, 10);
+
+    assert_eq!(query.limit.get(), 5);
+}

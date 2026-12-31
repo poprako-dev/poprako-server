@@ -28,12 +28,20 @@ pub struct GetAssignmentInvitationInfo<'a> {
     pub id: &'a str,
 }
 
-/// Gets an assignment invitation that must exist (with exclusive lock).
+/// Resolves a pending assignment invitation by code without locking it.
+#[derive(Oper)]
+#[oper(output = AssignmentInvitationInfo)]
+pub struct GetPendingAssignmentInvitationInfo<'a> {
+    /// Invitation code.
+    pub code: &'a str,
+}
+
+/// Locks a pending assignment invitation by ID after its chapter is locked.
 #[derive(Oper)]
 #[oper(output = AssignmentInvitationInfo)]
 pub struct GetAssignmentInvitationInfoExcluded<'a> {
-    /// Invitation code.
-    pub code: &'a str,
+    /// Invitation identifier.
+    pub id: &'a str,
 }
 
 /// Marks an assignment invitation as used.

@@ -141,6 +141,13 @@ diesel::table! {
 }
 
 diesel::table! {
+    t_comic_tag (f_comic_id) {
+        f_comic_id -> Text,
+        f_tags -> Array<Nullable<Text>>,
+    }
+}
+
+diesel::table! {
     t_comment (f_id) {
         f_id -> Text,
         f_team_id -> Text,
@@ -211,6 +218,13 @@ diesel::table! {
         f_role_mask -> Int8,
         f_created_at -> Timestamptz,
         f_updated_at -> Timestamptz,
+    }
+}
+
+diesel::table! {
+    t_member_tag (f_member_id) {
+        f_member_id -> Text,
+        f_tags -> Array<Nullable<Text>>,
     }
 }
 
@@ -431,6 +445,7 @@ diesel::joinable!(t_chapter_workflow_record -> t_chapter (f_chapter_id));
 diesel::joinable!(t_comic -> t_user (f_creator_id));
 diesel::joinable!(t_comic -> t_workset (f_workset_id));
 diesel::joinable!(t_comic_archive -> t_team (f_team_id));
+diesel::joinable!(t_comic_tag -> t_comic (f_comic_id));
 diesel::joinable!(t_comment -> t_team (f_team_id));
 diesel::joinable!(t_comment -> t_user (f_user_id));
 diesel::joinable!(t_issue -> t_page_artwork (f_page_artwork_id));
@@ -438,6 +453,7 @@ diesel::joinable!(t_member -> t_team (f_team_id));
 diesel::joinable!(t_member -> t_user (f_user_id));
 diesel::joinable!(t_member_invitation -> t_team (f_team_id));
 diesel::joinable!(t_member_invitation -> t_user (f_inviter_id));
+diesel::joinable!(t_member_tag -> t_member (f_member_id));
 diesel::joinable!(t_page_artwork -> t_chapter (f_chapter_id));
 diesel::joinable!(t_page_source -> t_chapter (f_chapter_id));
 diesel::joinable!(t_page_source_raw_ident -> t_page_source (f_page_source_id));
@@ -460,11 +476,13 @@ diesel::allow_tables_to_appear_in_same_query!(
     t_comic,
     t_comic_archive,
     t_comic_cover,
+    t_comic_tag,
     t_comment,
     t_issue,
     t_local_message,
     t_member,
     t_member_invitation,
+    t_member_tag,
     t_obj_prom_task,
     t_page_artwork,
     t_page_artwork_image,

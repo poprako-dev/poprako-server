@@ -23,7 +23,7 @@ use crate::model::write::assignment::AssignmentRoleRepl;
 use crate::part::nucl::ReptRead;
 use crate::part::repo::oper::assignment::{
     CreateAssignment, DeleteAssignments, FindAssignmentInfo, GetAssignmentInfo,
-    ListAssignmentInfos, ListAssignmentInfosExcluded, UpdateAssignmentRoles,
+    ListAssignmentInfos, UpdateAssignmentRoles,
 };
 use crate::part_impl::repo::RdbRepo;
 use crate::part_impl::repo::rdb_impl::assignment::list::list_infos;
@@ -62,13 +62,6 @@ async fn delete(conn: &mut RdbConn, id: &str) -> BaseRest<()> {
 // Convert a record into assignment info for orchestration return values.
 fn record_into_info(record: AssignmentInfoRecord) -> BaseRest<AssignmentInfo> {
     record.try_into()
-}
-
-// Convert a record list into assignment infos for list operations.
-fn records_into_infos(
-    records: Vec<AssignmentInfoRecord>,
-) -> BaseRest<Vec<AssignmentInfo>> {
-    records.into_iter().map(record_into_info).collect()
 }
 
 // Lookup one assignment by chapter and user id for read operations.
@@ -165,25 +158,6 @@ async fn get_info_by_id(
     .await?;
 
     accept!(info)
-}
-
-// Query chapter assignments with `FOR UPDATE` for transactional mutation windows.
-#[instrument(level = "info", skip_all)]
-async fn list_chapter_assignments_excluded(
-    conn: &mut RdbConn,
-    chapter_id: &str,
-) -> BaseRest<Vec<AssignmentInfo>> {
-    //
-    let records = t_assignment
-        .filter(f_chapter_id.eq(chapter_id))
-        .select(AssignmentInfoRecord::as_select())
-        .order_by((f_created_at.desc(), f_id.asc()))
-        .for_update()
-        .load::<AssignmentInfoRecord>(conn)
-        .await
-        .map_err(diesel)?;
-
-    records_into_infos(records)
 }
 
 // Insert a new assignment record and return created assignment info.
@@ -382,27 +356,6 @@ where
                 .await
             }
         }
-    }
-}
-
-impl<L> Step<ListAssignmentInfosExcluded<'_>, RdbContext<L>> for RdbRepo
-where
-    L: Level + Send + AtLeast<ReptRead>,
-{
-    // Normalize excluded-list behavior errors under base repository semantics.
-    type Level = ReptRead;
-
-    // Defines the adapter error exposed by this operation.
-    type Error = BaseError;
-
-    // List assignments for a chapter while applying exclusion filters under lock.
-    #[instrument(level = "info", skip_all)]
-    async fn step(
-        &self,
-        context: &mut RdbContext<L>,
-        oper: &ListAssignmentInfosExcluded<'_>,
-    ) -> BaseRest<Vec<AssignmentInfo>> {
-        list_chapter_assignments_excluded(context.conn(), oper.chapter_id).await
     }
 }
 

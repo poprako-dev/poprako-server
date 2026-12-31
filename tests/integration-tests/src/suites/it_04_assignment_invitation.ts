@@ -33,8 +33,8 @@
 
 import assert from "node:assert/strict";
 
-import { expectError, expectStatus } from "../http/assertions.ts";
-import type { ErrorBody } from "../http/apiClient.ts";
+import { expectError, expectStatus, expectSuccessData, expectSuccessList } from "../http/assertions.ts";
+import type { ErrorBody, SuccessBody } from "../http/apiClient.ts";
 import { assertChapterInvariant } from "../http/invariants.ts";
 import {
     createAssignmentInvitation,
@@ -46,8 +46,10 @@ import {
     listChapterAssignmentInvitations,
     listChapterAssignments,
     listOwnerAssignments,
+    listTeamMembers,
     updateAssignmentRoles,
 } from "../http/fixtures.ts";
+import type { MemberInfoView, MemberParticipationInfoView } from "../http/types.ts";
 import { ROLE, ROLE_MASK } from "../state/roles.ts";
 import type { RunCtx } from "../state/runCtx.ts";
 
@@ -92,6 +94,42 @@ export async function runIt04Module(ctx: RunCtx): Promise<void> {
 
         ctx.main.assignmentIds[spec.label] = assignment.id;
     }
+
+    // E1.workload: team list, member detail, and unfinished participation agree.
+    const teamMembers = await listTeamMembers(ctx.sadmin, ctx.ids.defaultTeamId, "&incl=working_state");
+
+    const translatorMember = teamMembers.find((member) => member.user_id === trans01.userId);
+
+    assert.ok(translatorMember);
+    assert.equal(translatorMember.working_state, "busy");
+    assert.equal(teamMembers.find((member) => member.user_id === proof02.userId)?.working_state, "idle");
+
+    const memberPath = `/api/v1/members/${translatorMember.id}`;
+
+    const memberWithoutInclude = expectSuccessData(await ctx.sadmin.get<SuccessBody<MemberInfoView>>(memberPath), 200);
+    assert.equal(Object.hasOwn(memberWithoutInclude, "working_state"), false);
+
+    const memberWithInclude = expectSuccessData(
+        await ctx.sadmin.get<SuccessBody<MemberInfoView>>(`${memberPath}?incl=working_state`),
+        200,
+    );
+    assert.equal(memberWithInclude.working_state, translatorMember.working_state);
+
+    const participations = expectSuccessList(
+        await ctx.sadmin.get<SuccessBody<MemberParticipationInfoView[]>>(
+            `${memberPath}/participations?unfinished_only=true&offset=0&limit=20`,
+        ),
+        200,
+    );
+    const participation = participations.find((entry) => entry.assignment_id === ctx.main?.assignmentIds.trans_01);
+
+    assert.ok(participation);
+    assert.equal(participation.comic_id, ctx.main.comicId);
+    assert.equal(participation.chapter_id, mainChapterId);
+    assert.equal(participation.roles.length, 1);
+    assert.equal(participation.roles[0]?.role, ROLE.TRANSLATOR);
+    assert.ok(Number.isSafeInteger(participation.roles[0]?.assigned_at));
+    assert.equal(participation.roles[0]?.completed_at, null);
 
     // E1.3: duplicate join is an upsert (merge_roles), not an error.
     // Re-list and assert (chapter_id, user_id) uniqueness.
@@ -147,7 +185,34 @@ export async function runIt04Module(ctx: RunCtx): Promise<void> {
     assert.ok(guestAssignmentAfterRoleExit, "guest assignment must remain");
     assert.deepEqual(guestAssignmentAfterRoleExit.roles, ROLE.PROOFREADER);
 
+    const guestMemberId = guest01.memberIds[ctx.ids.defaultTeamId];
+
+    assert.ok(guestMemberId);
+
+    const guestMemberPath = `/api/v1/members/${guestMemberId}`;
+    const guestWorkPath = `${guestMemberPath}/participations?unfinished_only=true&offset=0&limit=20`;
+    const guestWork = expectSuccessList(
+        await guest01.api.get<SuccessBody<MemberParticipationInfoView[]>>(guestWorkPath),
+        200,
+    );
+
+    assert.deepEqual(
+        guestWork.find((entry) => entry.assignment_id === guestAssignment.id)?.roles.map((role) => role.role),
+        [ROLE.PROOFREADER],
+    );
+
     await deleteAssignment(guest01.api, guestAssignment.id);
+
+    const guestAfterExit = expectSuccessData(
+        await guest01.api.get<SuccessBody<MemberInfoView>>(`${guestMemberPath}?incl=working_state`),
+        200,
+    );
+
+    assert.equal(guestAfterExit.working_state, "idle");
+    assert.deepEqual(
+        expectSuccessList(await guest01.api.get<SuccessBody<MemberParticipationInfoView[]>>(guestWorkPath), 200),
+        [],
+    );
 
     // E1.4d: the team admin can join review and leave it while retaining the original worker roles.
     const adminAssignment = assignments.find((assignment) => assignment.user_id === ctx.ids.defaultUserId);
@@ -290,6 +355,18 @@ export async function runIt04Module(ctx: RunCtx): Promise<void> {
     assert.deepEqual(trans03Assignment.chapter_id, mainChapterId);
     assert.deepEqual(trans03Assignment.user_id, trans03.userId);
     assert.ok((trans03Assignment.roles & ROLE.TRANSLATOR) !== 0);
+
+    const trans03MemberId = trans03.memberIds[ctx.ids.defaultTeamId];
+
+    assert.ok(trans03MemberId);
+
+    const trans03MemberPath = `/api/v1/members/${trans03MemberId}?incl=working_state`;
+    const trans03AfterJoin = expectSuccessData(
+        await trans03.api.get<SuccessBody<MemberInfoView>>(trans03MemberPath),
+        200,
+    );
+
+    assert.equal(trans03AfterJoin.working_state, "busy");
 
     ctx.main.assignmentIds["trans_03"] = trans03Assignment.id;
 
@@ -436,6 +513,13 @@ export async function runIt04Module(ctx: RunCtx): Promise<void> {
 
     // E3.5: sadmin deletes trans_03's assignment -> 204.
     await deleteAssignment(ctx.sadmin, trans03Assignment.id);
+
+    const trans03AfterDelete = expectSuccessData(
+        await trans03.api.get<SuccessBody<MemberInfoView>>(trans03MemberPath),
+        200,
+    );
+
+    assert.equal(trans03AfterDelete.working_state, "idle");
 
     // E3.6: chapter assignment list no longer includes trans_03.
     const afterDelete = await listChapterAssignments(ctx.sadmin, mainChapterId);

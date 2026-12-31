@@ -390,6 +390,7 @@ pub fn assignment_info() -> AssignmentInfo {
         workset: None,
         team: Some(team_info),
         creator: Some(user_info.clone()),
+        tags: None,
         last_active_at: created_at,
         archived_at: None,
         created_at,

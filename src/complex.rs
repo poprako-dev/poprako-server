@@ -34,6 +34,8 @@ pub mod page_artwork;
 pub mod page_source;
 /// System mail business rules and perm checks.
 pub mod system_mail;
+/// Shared member and comic tag rules.
+pub mod tag;
 /// Team business rules and perm checks.
 pub mod team;
 /// Terminology-entry construction and validation rules.

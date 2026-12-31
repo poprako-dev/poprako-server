@@ -1,19 +1,27 @@
 //! RDB-backed member repository.
 // Transaction-scoped member operations.
 mod step_impl;
+// Team-scoped assignment reads for member workloads.
+mod work;
 
 /// Member RDB integration tests.
 #[cfg(all(test, feature = "rdb", feature = "repo_impl"))]
 pub mod tests;
 
+use diesel::prelude::{ExpressionMethods as _, QueryDsl as _};
+use diesel::upsert::excluded;
+use diesel_async::RunQueryDsl as _;
 use poprako_orchestra::{AtLeast, Level, Run, Step};
 use tracing::instrument;
 
-use crate::model::read::proj::member::MemberInfo;
+use poprako_rdb_core::RdbConn;
+
+use crate::model::read::proj::member::{MemberInfo, MemberParticipationInfo};
 use crate::part::nucl::ReptRead;
 use crate::part::repo::oper::member::{
-    CreateMember, DeleteMember, FindMemberInfo, GetMemberInfo, ListMemberInfos,
-    LockTeamMemberInfos, UpdateMember,
+    CreateMember, DeleteMember, DeleteMemberTags, FindMemberInfo,
+    GetMemberInfo, ListMemberInfos, ListMemberParticipations,
+    LockTeamMemberInfos, UpdateMember, UpsertMemberTags,
 };
 use crate::part_impl::repo::RdbRepo;
 use crate::part_impl::repo::rdb_impl::member::step_impl::{
@@ -21,8 +29,41 @@ use crate::part_impl::repo::rdb_impl::member::step_impl::{
     list_infos, list_infos_by_team_id_excluded, update_role,
     update_user_nickname,
 };
+use crate::part_impl::repo::rdb_impl::member::work::list_participations;
+use crate::part_impl::repo::rdb_impl::schema::t_member_tag;
 use crate::result::{BaseError, BaseRest};
 use crate::shared::RdbContext;
+use crate::shared::result::diesel;
+
+/// Finds busy member IDs for include expansion.
+pub async fn load_busy_member_ids(
+    conn: &mut RdbConn,
+    ids: Vec<&str>,
+) -> BaseRest<Vec<String>> {
+    work::load_busy_member_ids(conn, ids).await
+}
+
+impl Run<ListMemberParticipations<'_>> for RdbRepo {
+    // Defines the adapter error exposed by this operation.
+    type Error = BaseError;
+
+    // Query the member's team-scoped assignment participation.
+    #[instrument(level = "info", skip_all)]
+    async fn run(
+        &self,
+        oper: &ListMemberParticipations<'_>,
+    ) -> BaseRest<Vec<MemberParticipationInfo>> {
+        //
+        submit_query!(
+            self.rdb_core,
+            list_participations,
+            oper.member_id,
+            oper.unfinished_only,
+            oper.offset,
+            oper.limit
+        )
+    }
+}
 
 impl Run<FindMemberInfo<'_>> for RdbRepo {
     // Defines the adapter error exposed by this operation.
@@ -253,5 +294,66 @@ where
         oper: &DeleteMember<'_>,
     ) -> BaseRest<()> {
         delete(context.conn(), oper.id).await
+    }
+}
+
+impl<L> Step<UpsertMemberTags<'_>, RdbContext<L>> for RdbRepo
+where
+    L: Level + Send + AtLeast<ReptRead>,
+{
+    // Tag changes share the permission check's transaction.
+    type Level = ReptRead;
+
+    // Adapter failures use the server error type.
+    type Error = BaseError;
+
+    // Persist the complete ordered tag collection.
+    #[instrument(level = "info", skip_all)]
+    async fn step(
+        &self,
+        context: &mut RdbContext<L>,
+        oper: &UpsertMemberTags<'_>,
+    ) -> Result<(), Self::Error> {
+        //
+        diesel::insert_into(t_member_tag::table)
+            .values((
+                t_member_tag::f_member_id.eq(oper.id),
+                t_member_tag::f_tags.eq(oper.tags),
+            ))
+            .on_conflict(t_member_tag::f_member_id)
+            .do_update()
+            .set(t_member_tag::f_tags.eq(excluded(t_member_tag::f_tags)))
+            .execute(context.conn())
+            .await
+            .map_err(diesel)?;
+
+        accept!(())
+    }
+}
+
+impl<L> Step<DeleteMemberTags<'_>, RdbContext<L>> for RdbRepo
+where
+    L: Level + Send + AtLeast<ReptRead>,
+{
+    // Tag changes share the permission check's transaction.
+    type Level = ReptRead;
+
+    // Adapter failures use the server error type.
+    type Error = BaseError;
+
+    // Remove the stored tag collection.
+    #[instrument(level = "info", skip_all)]
+    async fn step(
+        &self,
+        context: &mut RdbContext<L>,
+        oper: &DeleteMemberTags<'_>,
+    ) -> Result<(), Self::Error> {
+        //
+        diesel::delete(t_member_tag::table.find(oper.id))
+            .execute(context.conn())
+            .await
+            .map_err(diesel)?;
+
+        accept!(())
     }
 }

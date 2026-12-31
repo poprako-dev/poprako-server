@@ -1,4 +1,5 @@
 use super::*;
+use crate::data::instr::member::PutMemberTagsInstr;
 
 #[tokio::test]
 async fn update_roles_admin_updates_member_role_mask() {
@@ -307,4 +308,103 @@ async fn delete_missing_member_is_rejected() {
     assert_expected_variant(&error, ExpectedVariant::Args);
 
     assert_eq!(mock.snapshot().members.len(), 1);
+}
+
+// set_tags(set_tags)(positive): a member owns the ordered tags of this membership.
+#[tokio::test]
+async fn set_tags_only_allows_the_owner_to_replace_and_clear() {
+    let mock = Mock::new();
+
+    seed_admin(&mock);
+
+    let id = "member--79630565486";
+
+    let team_id = "team--00000000001";
+
+    mock.seed_member(member(
+        id,
+        "target-user",
+        "Target",
+        team_id,
+        RoleMask::from(RoleField::TRANSLATOR),
+    ));
+
+    let tags = vec!["A".into(), "a".into(), " A".into()];
+
+    tags::set_tags(
+        (&mock, &mock),
+        token("target-user"),
+        id.into(),
+        PutMemberTagsInstr { tags: tags.clone() },
+    )
+    .await
+    .unwrap();
+
+    let duplicate = PutMemberTagsInstr {
+        tags: vec!["new".into(), "other".into(), "new".into()],
+    };
+
+    let error = tags::set_tags(
+        (&mock, &mock),
+        token("target-user"),
+        id.into(),
+        duplicate,
+    )
+    .await
+    .unwrap_err();
+
+    assert_expected_variant(&error, ExpectedVariant::Args);
+
+    for denied_tags in [Vec::new(), vec!["admin".into()]] {
+        let instr = PutMemberTagsInstr { tags: denied_tags };
+
+        let error = tags::set_tags(
+            (&mock, &mock),
+            token("admin-user"),
+            id.into(),
+            instr,
+        )
+        .await
+        .unwrap_err();
+
+        assert_expected_variant(&error, ExpectedVariant::Perm);
+    }
+
+    let mut instr = list_instr(team_id);
+
+    instr.incl.push(MemberInclOpt::Tags);
+
+    let members = list_infos((&mock, &mock), token("admin-user"), instr)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        members
+            .iter()
+            .find(|item| item.id == id)
+            .unwrap()
+            .tags
+            .as_ref(),
+        Some(&tags)
+    );
+
+    tags::set_tags(
+        (&mock, &mock),
+        token("target-user"),
+        id.into(),
+        PutMemberTagsInstr::default(),
+    )
+    .await
+    .unwrap();
+
+    let instr = GetMemberInfoInstr {
+        member_id: id.into(),
+        incl: vec![MemberInclOpt::Tags],
+    };
+
+    let member = get_info((&mock, &mock), token("target-user"), instr)
+        .await
+        .unwrap();
+
+    assert_eq!(member.tags, Some(Vec::new()));
 }

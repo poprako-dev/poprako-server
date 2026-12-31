@@ -17,11 +17,13 @@ use crate::part_impl::repo::rdb_impl::schema::t_chapter_workflow_record;
 use crate::part_impl::repo::rdb_impl::schema::t_comic;
 use crate::part_impl::repo::rdb_impl::schema::t_comic_archive;
 use crate::part_impl::repo::rdb_impl::schema::t_comic_cover;
+use crate::part_impl::repo::rdb_impl::schema::t_comic_tag;
 use crate::part_impl::repo::rdb_impl::schema::t_comment;
 use crate::part_impl::repo::rdb_impl::schema::t_issue;
 use crate::part_impl::repo::rdb_impl::schema::t_local_message;
 use crate::part_impl::repo::rdb_impl::schema::t_member;
 use crate::part_impl::repo::rdb_impl::schema::t_member_invitation;
+use crate::part_impl::repo::rdb_impl::schema::t_member_tag;
 use crate::part_impl::repo::rdb_impl::schema::t_obj_prom_task;
 use crate::part_impl::repo::rdb_impl::schema::t_page_artwork;
 use crate::part_impl::repo::rdb_impl::schema::t_page_artwork_image;
@@ -128,10 +130,12 @@ pub async fn all_application_table_columns_match_generated_schema(
         t_comic,
         t_comic_archive,
         t_comic_cover,
+        t_comic_tag,
         t_comment,
         t_local_message,
         t_member,
         t_member_invitation,
+        t_member_tag,
         t_obj_prom_task,
         t_page_source,
         t_issue,

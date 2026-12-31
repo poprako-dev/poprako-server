@@ -66,6 +66,15 @@ the active roots. Locked Chapter projections preserve their previous descending
 index response order after acquisition. Single-Chapter editor/stage prefixes
 remain unchanged, so unrelated Chapter saves gain no early shared Comic lock.
 
+Assignment role changes lock the Chapter first and read the target assignment
+individually. Invitation acceptance resolves the pending code and checks its
+recipient before the transaction, then locks the Chapter before the selected
+invitation and rechecks its recipient under a user key-share lock. Invitation
+deletion takes the same Chapter-first order. User profile locks use
+`FOR NO KEY UPDATE` so assignment foreign-key checks can proceed while a
+membership change holds the user. Workload and participation use ordinary
+snapshot reads of committed assignments.
+
 Bounded PostgreSQL query-order regressions cover deletion scopes, hierarchy
 marking and archive snapshots. Existing creation, rollback, pinning and stage
 regressions remain required. These checks establish the corrected acquisition
@@ -326,8 +335,8 @@ Term import now bulk-inserts new Terms and applies all replacements in one typed
 insert scope, and unexpected insert or update affected-row counts are
 unrecoverable invariants that roll back the import transaction.
 
-Administrator-retention optimization remains deferred P1 for Assignment and
-Member role changes that load full collections. User account deletion is not
+Administrator-retention optimization remains deferred P1 for Member role
+changes that load full collections. User account deletion is not
 a supported business capability: its route, use case and exclusive repository
 operations were removed by the 1.0.0 scope decision.
 

@@ -32,6 +32,8 @@ fn member(id: &str, user_id: &str, team_id: &str) -> MemberInfo {
         team_id: team_id.into(),
         user: None,
         team: None,
+        working_state: None,
+        tags: None,
         roles: RoleMask::from(RoleField::RAW_PROVIDER),
     }
 }

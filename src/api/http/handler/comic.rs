@@ -18,7 +18,8 @@ use crate::api::http::result::HttpBody;
 use crate::api::http::object::comic::{
     AllocComicCoverBody, AllocComicCoverPayload, ComicInfoObj, ComicListQuery,
     CreateComicBody, CreateComicPayload, GetComicInfoQuery,
-    ListComicInfosQuery, MarkComicCoverUploadedBody, UpdateComicInfoBody,
+    ListComicInfosQuery, MarkComicCoverUploadedBody, PutComicTagsBody,
+    UpdateComicInfoBody,
 };
 use crate::api::http::object::comic_archive::{
     ArchiveComicPayload, ExportComicArchivesPayload, ExportComicArchivesQuery,
@@ -28,6 +29,7 @@ use crate::api::http::result::{
     AcceptInto as _, HttpNoContent, HttpResult, no_content,
 };
 use crate::api::http::state::AppHarn;
+use crate::data::instr::comic::PutComicTagsInstr;
 use crate::model::shared::user::UserToken;
 use crate::part::nucl::{ReptRead, Serial};
 use crate::part_impl::repo::RdbRepo;
@@ -351,6 +353,71 @@ pub async fn delete(
         (harn.nucl().serial(), harn.repo()),
         user_token,
         comic_id,
+    )
+    .await?;
+
+    Ok(no_content())
+}
+
+/// Replace the comic's tags. Owning team administrator only.
+#[cfg_attr(feature = "swagger", utoipa::path(
+    put,
+    path = "/api/v1/comics/{comic_id}/tags",
+    tag = "comics",
+    params(("comic_id" = String, Path, description = "Comic ID")),
+    request_body = PutComicTagsBody,
+    responses(
+        (status = 204, description = "Tags replaced"),
+        (status = 403, description = "Owning team administrator required"),
+        (status = 409, description = "Transaction conflict"),
+        (status = 422, description = "Comic not found or archived, or \
+        duplicate tags"),
+    ),
+))]
+#[instrument(level = "info", skip_all)]
+pub async fn put_tags(
+    State(harn): State<AppHarn>,
+    Path(comic_id): Path<String>,
+    Extension(user_token): Extension<UserToken>,
+    Json(body): Json<PutComicTagsBody>,
+) -> HttpNoContent {
+    //
+    comic_usecase::set_tags::<_, RdbContext<ReptRead>, RdbRepo>(
+        (harn.nucl().rept_read(), harn.repo()),
+        user_token,
+        comic_id,
+        body.into(),
+    )
+    .await?;
+
+    Ok(no_content())
+}
+
+/// Clear the comic's tags. Owning team administrator only.
+#[cfg_attr(feature = "swagger", utoipa::path(
+    delete,
+    path = "/api/v1/comics/{comic_id}/tags",
+    tag = "comics",
+    params(("comic_id" = String, Path, description = "Comic ID")),
+    responses(
+        (status = 204, description = "Tags cleared"),
+        (status = 403, description = "Owning team administrator required"),
+        (status = 409, description = "Transaction conflict"),
+        (status = 422, description = "Comic not found or archived"),
+    ),
+))]
+#[instrument(level = "info", skip_all)]
+pub async fn delete_tags(
+    State(harn): State<AppHarn>,
+    Path(comic_id): Path<String>,
+    Extension(user_token): Extension<UserToken>,
+) -> HttpNoContent {
+    //
+    comic_usecase::set_tags::<_, RdbContext<ReptRead>, RdbRepo>(
+        (harn.nucl().rept_read(), harn.repo()),
+        user_token,
+        comic_id,
+        PutComicTagsInstr::default(),
     )
     .await?;
 

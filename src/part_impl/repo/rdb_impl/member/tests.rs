@@ -4,6 +4,9 @@
     reason = "Test fixtures and assertions fail immediately when their invariants are violated"
 )]
 
+/// Tests for the member workload queries.
+pub mod work;
+
 // member_roundtrip_uses_testcontainer(MemberRepo)(positive): member repo creates, lists, fetches, and updates roles in an isolated PostgreSQL container.
 // concurrent_admin_role_removals_are_serialized(MemberRepo)(concurrency): overlapping admin removals leave one admin and surface one retryable conflict.
 
@@ -24,13 +27,15 @@ use crate::model::write::member::{MemberEntry, MemberRoleRepl};
 use crate::model::write::user::UserEntry;
 use crate::part::nucl::{ReptRead, Serial};
 use crate::part::repo::oper::member::{
-    CreateMember, GetMemberInfo, ListMemberInfos, UpdateMember,
+    CreateMember, DeleteMemberTags, GetMemberInfo, ListMemberInfos,
+    UpdateMember, UpsertMemberTags,
 };
 use crate::part::repo::oper::user::{GetUserInfo, UpdateUser};
 use crate::part_impl::nucl::rdb_impl::RdbNucl;
 use crate::part_impl::repo::RdbRepo;
 use crate::part_impl::repo::rdb_impl::test_shared;
 use crate::result::BaseError;
+use crate::shared::test_rdb::start;
 use crate::value::member::MemberInclOpt;
 use crate::value::role::{RoleField, RoleMask};
 
@@ -455,4 +460,77 @@ async fn remove_admin_role_after_read(
     })
     .await
     .map_err(Into::into)
+}
+
+// Verify ordered array replacement, optional reads, and idempotent clearing.
+#[tokio::test]
+#[serial_test::serial(repo_rdb)]
+async fn member_tags_roundtrip_uses_testcontainer() {
+    let test_rdb = start().await;
+
+    let shared = test_rdb.core();
+
+    let repo = RdbRepo::new(shared.clone(), RepoConfig::default());
+
+    let nucl = RdbNucl::<ReptRead>::new(shared.clone());
+
+    let team = test_shared::seed_user_and_team(&shared, PREFIX).await;
+
+    let entry = MemberEntry {
+        id: [PREFIX, "tags"].concat(),
+        user_id: team.user_entry.id,
+        user_nickname: team.user_entry.nickname,
+        team_id: team.team_entry.id,
+        roles: RoleMask::from(RoleField::TRANSLATOR),
+    };
+
+    nucl.coord(async |context| {
+        repo.step(context, &CreateMember { entry: &entry }).await?;
+
+        Ok::<(), BaseError>(())
+    })
+    .await
+    .unwrap();
+
+    let id = &entry.id;
+
+    let tags = vec!["A,B".to_owned(), "日语".to_owned(), "a,b".to_owned()];
+
+    nucl.coord(async |context| {
+        repo.step(
+            context,
+            &UpsertMemberTags {
+                id,
+                tags: &["old".into()],
+            },
+        )
+        .await?;
+
+        repo.step(context, &UpsertMemberTags { id, tags: &tags })
+            .await
+    })
+    .await
+    .unwrap();
+
+    let plain = repo.run(&GetMemberInfo { id, incls: &[] }).await.unwrap();
+
+    assert!(plain.tags.is_none());
+
+    let incls = &[MemberInclOpt::Tags];
+
+    let tagged = repo.run(&GetMemberInfo { id, incls }).await.unwrap();
+
+    assert_eq!(tagged.tags, Some(tags));
+
+    nucl.coord(async |context| {
+        repo.step(context, &DeleteMemberTags { id }).await?;
+
+        repo.step(context, &DeleteMemberTags { id }).await
+    })
+    .await
+    .unwrap();
+
+    let cleared = repo.run(&GetMemberInfo { id, incls }).await.unwrap();
+
+    assert_eq!(cleared.tags, Some(Vec::new()));
 }

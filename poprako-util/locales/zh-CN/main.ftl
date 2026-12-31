@@ -79,6 +79,7 @@ error-not-found = 记录不存在
 error-comic-not-found = 该漫画不存在
 error-avatar-version-mismatch = 头像图片版本不匹配
 error-cover-version-mismatch = 封面图片版本不匹配
+error-duplicate-tag = 标签不能重复
 error-duplicate-page-id = 页面清单包含重复的显式页面 ID
 error-invalid-image-byte-length = 图片大小必须为 {$min_bytes} 字节至 {$max_mib} MiB
 error-chapter-published-frozen = 已发布章节不可修改

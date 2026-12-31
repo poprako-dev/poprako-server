@@ -1,8 +1,9 @@
 use poprako_orchestra::drive;
 
 use crate::part::repo::oper::comic::{
-    AllocComicChapterIndex, CreateComic, GetComicInfo, GetComicInfoExcluded,
-    ListComicInfos, TouchComicLastActive, UpdateComic, UpdateComicChapterCount,
+    AllocComicChapterIndex, CreateComic, DeleteComicTags, GetComicInfo,
+    GetComicInfoExcluded, ListComicInfos, TouchComicLastActive, UpdateComic,
+    UpdateComicChapterCount, UpsertComicTags,
 };
 use crate::result::BaseError;
 
@@ -19,6 +20,8 @@ use crate::result::BaseError;
         for<'a> UpdateComic<'a>,
     ),
     step(
+        for<'a> UpsertComicTags<'a>,
+        for<'a> DeleteComicTags<'a>,
         for<'a, 'b> GetComicInfo<'a, 'b>,
         for<'a> ListComicInfos<'a>,
         for<'a, 'b> GetComicInfoExcluded<'a, 'b>,

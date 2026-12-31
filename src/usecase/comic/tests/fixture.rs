@@ -26,6 +26,7 @@ pub fn comic(id: &str, workset_id: &str, index: usize) -> ComicInfo {
         workset: None,
         team: None,
         creator: None,
+        tags: None,
         last_active_at: time,
         archived_at: None,
         created_at: time,
@@ -116,6 +117,8 @@ pub fn admin_member(user_id: &str, team_id: &str) -> MemberInfo {
         team_id: team_id.into(),
         user: None,
         team: None,
+        working_state: None,
+        tags: None,
         roles: RoleMask::from(RoleField::ADMIN),
     }
 }

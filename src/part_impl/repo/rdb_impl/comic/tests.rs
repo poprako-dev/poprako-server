@@ -15,7 +15,8 @@ use crate::model::write::workset::WorksetEntry;
 use crate::part::nucl::ReptRead;
 use crate::part::repo::oper::chapter::{CreateChapter, UpdateChapterStage};
 use crate::part::repo::oper::comic::{
-    CreateComic, GetComicInfo, ListComicInfos, UpdateComic,
+    CreateComic, DeleteComicTags, GetComicInfo, ListComicInfos, UpdateComic,
+    UpsertComicTags,
 };
 use crate::part::repo::oper::workset::CreateWorkset;
 use crate::part_impl::nucl::rdb_impl::RdbNucl;
@@ -24,6 +25,7 @@ use crate::part_impl::repo::rdb_impl::test_shared;
 use crate::part_impl::repo::rdb_impl::test_shared::ComicFixture;
 use crate::shape::write::chapter::ChapterEntryShape;
 use crate::shape::write::comic::ComicEntryShape;
+use crate::shared::test_rdb::start;
 use crate::value::chapter::mask::StageMask;
 use crate::value::chapter::stage::{Stage, StagePhase};
 use crate::value::comic::ComicInclOpt;
@@ -514,4 +516,61 @@ fn stage_filter(stages: &[(Stage, StagePhase)]) -> StageMask {
     });
 
     StageMask::try_filter_from(value).unwrap()
+}
+
+// Verify ordered array replacement, optional reads, and idempotent clearing.
+#[tokio::test]
+#[serial_test::serial(repo_rdb)]
+async fn comic_tags_roundtrip_uses_testcontainer() {
+    let test_rdb = start().await;
+
+    let shared = test_rdb.core();
+
+    let repo = RdbRepo::new(shared.clone(), RepoConfig::default());
+
+    let nucl = RdbNucl::<ReptRead>::new(shared.clone());
+
+    let comic_fixture = test_shared::seed_comic(&shared, PREFIX).await;
+
+    let id = &comic_fixture.comic_info.id;
+
+    let tags = vec!["A,B".to_owned(), "日语".to_owned(), "a,b".to_owned()];
+
+    nucl.coord(async |context| {
+        repo.step(
+            context,
+            &UpsertComicTags {
+                id,
+                tags: &["old".into()],
+            },
+        )
+        .await?;
+
+        repo.step(context, &UpsertComicTags { id, tags: &tags })
+            .await
+    })
+    .await
+    .unwrap();
+
+    let plain = repo.run(&GetComicInfo { id, incls: &[] }).await.unwrap();
+
+    assert!(plain.tags.is_none());
+
+    let incls = &[ComicInclOpt::Tags];
+
+    let tagged = repo.run(&GetComicInfo { id, incls }).await.unwrap();
+
+    assert_eq!(tagged.tags, Some(tags));
+
+    nucl.coord(async |context| {
+        repo.step(context, &DeleteComicTags { id }).await?;
+
+        repo.step(context, &DeleteComicTags { id }).await
+    })
+    .await
+    .unwrap();
+
+    let cleared = repo.run(&GetComicInfo { id, incls }).await.unwrap();
+
+    assert_eq!(cleared.tags, Some(Vec::new()));
 }

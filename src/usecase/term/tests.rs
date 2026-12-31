@@ -41,6 +41,8 @@ fn member(user_id: &str, roles: RoleMask) -> MemberInfo {
         team_id: "team--00000000001".into(),
         user: None,
         team: None,
+        working_state: None,
+        tags: None,
         roles,
     }
 }

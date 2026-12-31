@@ -110,6 +110,8 @@ fn apply_comic_incls(
 
     comic_info.creator = None;
 
+    comic_info.tags = None;
+
     for incl in expand_incl_opts(incl) {
         //
         match incl {
@@ -120,6 +122,16 @@ fn apply_comic_incls(
 
             ComicInclOpt::WorksetTeam => {
                 apply_team_incl(state, comic_info, true);
+            }
+
+            ComicInclOpt::Tags => {
+                comic_info.tags = Some(
+                    state
+                        .comic_tags
+                        .get(&comic_info.id)
+                        .cloned()
+                        .unwrap_or_default(),
+                );
             }
 
             ComicInclOpt::Creator => {

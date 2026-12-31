@@ -48,6 +48,8 @@ pub struct ComicInfo {
     pub team: Option<TeamInfo>,
     /// The resolved creator user record, populated when the include option is requested.
     pub creator: Option<UserInfo>,
+    /// Ordered tags, empty when requested but absent.
+    pub tags: Option<Vec<String>>,
 
     /// Timestamp of the most recent activity on any chapter under this comic.
     pub last_active_at: OffsetDateTime,

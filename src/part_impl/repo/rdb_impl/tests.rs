@@ -41,6 +41,11 @@ async fn repo_rdb_impls_use_testcontainer() {
     )
     .await;
 
+    assignment_invitation::tests::accepting_invitation_locks_chapter_before_invitation(
+        shared.clone(),
+    )
+    .await;
+
     chapter::tests::chapter_roundtrip_uses_testcontainer(shared.clone()).await;
 
     chapter_workflow_record::tests::chapter_workflow_record_roundtrip_uses_testcontainer(
@@ -66,6 +71,11 @@ async fn repo_rdb_impls_use_testcontainer() {
     comment::tests::comment_roundtrip_uses_testcontainer(shared.clone()).await;
 
     member::tests::member_roundtrip_uses_testcontainer(shared.clone()).await;
+
+    member::tests::work::member_work_state_and_participations_follow_team_and_stage_state(
+        shared.clone(),
+    )
+    .await;
 
     member::tests::concurrent_admin_role_removals_are_serialized(
         shared.clone(),

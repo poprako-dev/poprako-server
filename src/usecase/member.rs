@@ -2,6 +2,9 @@
 // Member presentation assembly.
 mod view;
 
+/// Membership tag management.
+pub mod tags;
+
 #[cfg(test)]
 // Unit tests for team membership and invitation boundary conditions.
 mod tests;
@@ -15,11 +18,12 @@ use poprako_util::i18n::trl;
 use crate::complex::member as member_complex;
 use crate::complex::member::perm as member_perm_complex;
 use crate::data::instr::member::{
-    CreateMemberInstr, JoinTeamInstr, ListMemberInfosInstr,
-    UpdateMemberRolesInstr,
+    CreateMemberInstr, GetMemberInfoInstr, JoinTeamInstr, ListMemberInfosInstr,
+    ListMemberParticipationsInstr, UpdateMemberRolesInstr,
 };
 use crate::data::val::member::CreateMemberVal;
-use crate::data::view::member::MemberInfoView;
+use crate::data::view::member::{MemberInfoView, MemberParticipationInfoView};
+use crate::model::read::proj::member::MemberInfo;
 use crate::model::read::spec::member::MemberListSpec;
 use crate::model::shared::user::UserToken;
 use crate::model::write::member::{MemberEntry, MemberRoleRepl};
@@ -29,7 +33,7 @@ use crate::part::repo::member::MemberRepo;
 use crate::part::repo::member_invitation::MemberInvitationRepo;
 use crate::part::repo::oper::member::{
     CreateMember, DeleteMember, FindMemberInfo, GetMemberInfo, ListMemberInfos,
-    LockTeamMemberInfos, UpdateMember,
+    ListMemberParticipations, LockTeamMemberInfos, UpdateMember,
 };
 use crate::part::repo::oper::member_invitation::{
     GetMemberInvitationInfoExcluded, UpdateMemberInvitation,
@@ -39,7 +43,9 @@ use crate::part::repo::oper::user::GetUserInfoExcluded;
 use crate::part::repo::team::TeamRepo;
 use crate::part::repo::user::UserRepo;
 use crate::result::{BaseError, BaseRest, ExpectedVariant};
+use crate::usecase::internal::member::MemberLoader;
 use crate::usecase::member::view::{member_info_view, member_info_views};
+use crate::value::member::MemberInclOpt;
 
 /// Creates one member under a team.
 ///
@@ -264,25 +270,19 @@ where
 {
     let member_list_spec = instr.try_into()?;
 
+    if let MemberListSpec::User { owner_id, incl, .. } = &member_list_spec
+        && owner_id != &token.user_id
+        && incl.contains(&MemberInclOpt::WorkingState)
+    {
+        return Err(expected_error! {
+            ExpectedVariant::Perm,
+            message: trl("error-team-member-required");
+            "working state in owner mode requires own memberships",
+        });
+    }
+
     if let MemberListSpec::Team { team_id, .. } = &member_list_spec {
-        //
-        let member_info = FindMemberInfo {
-            user_id: &token.user_id,
-            team_id,
-        }
-        .run_on(repo)
-        .await?;
-
-        let Some(member_info) = member_info else {
-            //
-            return Err(expected_error! {
-                ExpectedVariant::Perm,
-                message: trl("error-team-member-required");
-                "team membership required",
-            });
-        };
-
-        member_perm_complex::ensure_user_can_list_infos(&member_info)?;
+        ensure_team_member::<C, R>(repo, &token.user_id, team_id).await?;
     }
 
     let member_infos = ListMemberInfos::Spec {
@@ -294,6 +294,68 @@ where
     let member_info_vals = member_info_views(obj_dept, member_infos).await?;
 
     accept!(member_info_vals)
+}
+
+/// Gets one membership for a caller who belongs to the same team.
+#[instrument(
+    level = "info",
+    skip(repo, obj_dept, token),
+    fields(actor_user_id = %token.user_id),
+)]
+pub async fn get_info<C, R, O>(
+    (repo, obj_dept): (&R, &O),
+    token: UserToken,
+    instr: GetMemberInfoInstr,
+) -> BaseRest<MemberInfoView>
+where
+    C: Context,
+    R: MemberRepo<C> + Sync,
+    O: ObjDeptView<UserAvatar, C> + ObjDeptView<TeamAvatar, C> + Sync,
+{
+    let mut member_info =
+        load_readable_member::<C, R>(repo, &token, &instr.member_id).await?;
+
+    if !instr.incl.is_empty() {
+        //
+        member_info = GetMemberInfo {
+            id: &member_info.id,
+            incls: &instr.incl,
+        }
+        .run_on(repo)
+        .await?;
+    }
+
+    member_info_view(obj_dept, member_info).await
+}
+
+/// Lists the member's current assignments for a caller in the same team.
+#[instrument(
+    level = "info",
+    skip(repo, token),
+    fields(actor_user_id = %token.user_id),
+)]
+pub async fn list_participations<C, R>(
+    repo: &R,
+    token: UserToken,
+    instr: ListMemberParticipationsInstr,
+) -> BaseRest<Vec<MemberParticipationInfoView>>
+where
+    C: Context,
+    R: MemberRepo<C> + Sync,
+{
+    let member_info =
+        load_readable_member::<C, R>(repo, &token, &instr.member_id).await?;
+
+    let participations = ListMemberParticipations {
+        member_id: &member_info.id,
+        unfinished_only: instr.unfinished_only,
+        offset: instr.offset,
+        limit: instr.limit,
+    }
+    .run_on(repo)
+    .await?;
+
+    accept!(participations.into_iter().map(Into::into).collect())
 }
 
 /// Updates one member's roles.
@@ -473,4 +535,51 @@ where
         .await?;
 
     accept!(())
+}
+
+// Ensures the caller belongs to a team and may list its members.
+async fn ensure_team_member<C, R>(
+    repo: &R,
+    user_id: &str,
+    team_id: &str,
+) -> BaseRest<()>
+where
+    C: Context,
+    R: MemberRepo<C> + Sync,
+{
+    let member_info = FindMemberInfo { user_id, team_id }.run_on(repo).await?;
+
+    let Some(member_info) = member_info else {
+        //
+        return Err(expected_error! {
+            ExpectedVariant::Perm,
+            message: trl("error-team-member-required");
+            "team membership required",
+        });
+    };
+
+    member_perm_complex::ensure_user_can_list_infos(&member_info)
+}
+
+// Loads the requested membership and the caller's membership in its team.
+async fn load_readable_member<C, R>(
+    repo: &R,
+    token: &UserToken,
+    member_id: &str,
+) -> BaseRest<MemberInfo>
+where
+    C: Context,
+    R: MemberRepo<C> + Sync,
+{
+    let (member_info, caller_member_info) =
+        MemberLoader::load_infos_from_member::<C, R>(
+            repo,
+            &token.user_id,
+            member_id,
+        )
+        .await?;
+
+    member_perm_complex::ensure_user_can_list_infos(&caller_member_info)?;
+
+    accept!(member_info)
 }

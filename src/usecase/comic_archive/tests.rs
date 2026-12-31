@@ -177,6 +177,8 @@ fn seed_archive_scope(mock: &Mock, member_roles: RoleMask) {
         team_id: "team--00000000001".into(),
         user: None,
         team: None,
+        working_state: None,
+        tags: None,
         roles: member_roles,
     });
 
@@ -192,6 +194,7 @@ fn seed_archive_scope(mock: &Mock, member_roles: RoleMask) {
         workset: None,
         team: None,
         creator: None,
+        tags: None,
         last_active_at: archived_at,
         archived_at: None,
         created_at: archived_at,

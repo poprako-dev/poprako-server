@@ -1,5 +1,5 @@
 //! Assignment role-update orchestration.
-use poprako_orchestra::{AtLeast, Context, Nucl, OperRun as _, OperStep as _};
+use poprako_orchestra::{AtLeast, Context, Nucl, OperStep as _};
 use tracing::instrument;
 
 use poprako_util::i18n::trl;
@@ -19,8 +19,7 @@ use crate::part::repo::chapter::ChapterRepo;
 use crate::part::repo::chapter_workflow_record::ChapterWorkflowRecordRepo;
 use crate::part::repo::member::MemberRepo;
 use crate::part::repo::oper::assignment::{
-    CreateAssignment, FindAssignmentInfo, ListAssignmentInfosExcluded,
-    UpdateAssignmentRoles,
+    CreateAssignment, FindAssignmentInfo, UpdateAssignmentRoles,
 };
 use crate::part::repo::oper::chapter::GetChapterInfoExcluded;
 use crate::part::repo::oper::chapter_workflow_record::CreateChapterWorkflowRecords;
@@ -58,8 +57,6 @@ where
         + Send
         + Sync,
 {
-    ensure_user_can_update_roles::<C, R>(repo, &token, &instr).await?;
-
     nucl.coord(async move |context| {
         //
         let chapter_info = GetChapterInfoExcluded {
@@ -69,19 +66,13 @@ where
         .step_on(repo, context)
         .await?;
 
+        let existing_assignment_info =
+            load_assignment_for_role_update(repo, context, &token, &instr)
+                .await?;
+
         chapter_complex::ensure_chapter_writable(&chapter_info)?;
 
-        let assignment_infos = ListAssignmentInfosExcluded {
-            chapter_id: &instr.chapter_id,
-        }
-        .step_on(repo, context)
-        .await?;
-
-        let existing_assignment_info = assignment_infos
-            .iter()
-            .find(|assignment_info| assignment_info.user_id == instr.user_id);
-
-        match existing_assignment_info {
+        match existing_assignment_info.as_ref() {
             //
             Some(assignment_info) => {
                 //
@@ -200,19 +191,20 @@ where
     accept!(())
 }
 
-// Ensure the caller may apply the requested role change.
-async fn ensure_user_can_update_roles<C, R>(
+// Authorize the change and load the target assignment under the Chapter lock.
+async fn load_assignment_for_role_update<C, R>(
     repo: &R,
+    context: &mut C,
     token: &UserToken,
     instr: &UpdateAssignmentRolesInstr,
-) -> BaseRest<()>
+) -> BaseRest<Option<AssignmentInfo>>
 where
     C: Context,
     R: AssignmentRepo<C> + MemberRepo<C> + TeamRepo<C> + Sync,
 {
     let member_info = MemberLoader::find_info_from_chapter(
         repo,
-        LoadMode::<C>::Run,
+        LoadMode::Step { context },
         &token.user_id,
         &instr.chapter_id,
     )
@@ -220,7 +212,7 @@ where
 
     let subject_member_info = MemberLoader::load_info_from_chapter(
         repo,
-        LoadMode::<C>::Run,
+        LoadMode::Step { context },
         &instr.user_id,
         &instr.chapter_id,
     )
@@ -234,20 +226,27 @@ where
     if let Some(member_info) = member_info
         && member_info.roles.has_any_role(&[RoleField::ADMIN])
     {
-        return assignment_perm_complex::ensure_user_can_update_roles(
+        assignment_perm_complex::ensure_user_can_update_roles(
             &assignment_perm_complex::AssignmentRoleUpdateAccess::Admin {
                 member_info: &member_info,
             },
             &subject_member_info,
             instr.roles,
-        );
+        )?;
+
+        return FindAssignmentInfo::ChapterUser {
+            chapter_id: &instr.chapter_id,
+            user_id: &instr.user_id,
+        }
+        .step_on(repo, context)
+        .await;
     }
 
     let current_assignment_info = FindAssignmentInfo::ChapterUser {
         chapter_id: &instr.chapter_id,
         user_id: &token.user_id,
     }
-    .run_on(repo)
+    .step_on(repo, context)
     .await?;
 
     let Some(current_assignment_info) = current_assignment_info else {
@@ -270,5 +269,7 @@ where
         &update_access,
         &subject_member_info,
         instr.roles,
-    )
+    )?;
+
+    accept!(Some(current_assignment_info))
 }

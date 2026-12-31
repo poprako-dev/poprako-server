@@ -75,11 +75,22 @@ pub fn v1_team_router() -> Router<AppHarn> {
 pub fn v1_member_router() -> Router<AppHarn> {
     //
     Router::new()
+        .route(
+            "/members/{member_id}/tags",
+            put(member::put_tags).delete(member::delete_tags),
+        )
         .route("/members", get(member::list_infos).post(member::create))
         .route("/members/me", get(member::list_my_infos))
         .route("/members/join", post(member::join))
+        .route(
+            "/members/{member_id}/participations",
+            get(member::list_participations),
+        )
         .route("/members/{member_id}/roles", put(member::update_roles))
-        .route("/members/{member_id}", delete(member::delete))
+        .route(
+            "/members/{member_id}",
+            get(member::get_info).delete(member::delete),
+        )
 }
 
 /// Builds member invitation routes.
@@ -114,6 +125,10 @@ pub fn v1_workset_router() -> Router<AppHarn> {
 pub fn v1_comic_router() -> Router<AppHarn> {
     //
     Router::new()
+        .route(
+            "/comics/{comic_id}/tags",
+            put(comic::put_tags).delete(comic::delete_tags),
+        )
         .route("/comics", post(comic::create))
         .route("/worksets/{workset_id}/comics", get(comic::list_infos))
         .route(

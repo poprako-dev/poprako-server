@@ -10,7 +10,7 @@ use crate::model::read::spec::assignment::AssignmentListSpec;
 use crate::part::nucl::ReptRead;
 use crate::part::repo::oper::assignment::{
     CreateAssignment, DeleteAssignments, FindAssignmentInfo, GetAssignmentInfo,
-    ListAssignmentInfos, ListAssignmentInfosExcluded, UpdateAssignmentRoles,
+    ListAssignmentInfos, UpdateAssignmentRoles,
 };
 use crate::part_impl::repo::mock_impl::assignment::incl::apply_assignment_incls;
 use crate::part_impl::repo::mock_impl::{
@@ -135,21 +135,6 @@ fn list_infos(
 
         None => assignment_infos,
     }
-}
-
-fn list_infos_excluded(
-    state: &MockState,
-    chapter_id: &str,
-) -> Vec<AssignmentInfo> {
-    //
-    list_infos(
-        state,
-        &ListAssignmentInfos::Chapter {
-            chapter_id,
-            role: None,
-            incls: &[],
-        },
-    )
 }
 
 fn get_assignment(
@@ -399,23 +384,6 @@ impl Step<FindAssignmentInfo<'_, '_>, MockContext> for Mock {
         };
 
         accept!(assignment_info)
-    }
-}
-
-impl Step<ListAssignmentInfosExcluded<'_>, MockContext> for Mock {
-    // Internal type alias for `Error`.
-    type Level = ReptRead;
-
-    // Defines the adapter error exposed by this operation.
-    type Error = BaseError;
-
-    #[instrument(level = "info", skip_all)]
-    async fn step(
-        &self,
-        context: &mut MockContext,
-        oper: &ListAssignmentInfosExcluded<'_>,
-    ) -> Result<Vec<AssignmentInfo>, Self::Error> {
-        accept!(list_infos_excluded(&context.state, oper.chapter_id))
     }
 }
 

@@ -21,7 +21,7 @@ use crate::part_impl::repo::rdb_impl::schema::t_assignment_invitation::dsl::{
     f_chapter_id, f_code, f_created_at, f_id, f_pending,
     t_assignment_invitation,
 };
-use crate::result::{BaseRest, ExpectedVariant};
+use crate::result::{BaseError, BaseRest, ExpectedVariant};
 use crate::shared::result::diesel;
 
 /// Queries assignment invitation records selected by a list specification.
@@ -83,9 +83,9 @@ pub async fn get_info_by_id(
     record_into_info(record)
 }
 
-/// Queries a pending invitation by code under `FOR UPDATE` lock.
+/// Resolves a pending invitation's identity before starting a transaction.
 #[instrument(level = "info", skip_all)]
-pub async fn get_info_by_code_excluded(
+pub async fn get_pending_info_by_code(
     conn: &mut RdbConn,
     code: &str,
 ) -> BaseRest<AssignmentInvitationInfo> {
@@ -94,23 +94,32 @@ pub async fn get_info_by_code_excluded(
         .filter(f_code.eq(code))
         .filter(f_pending.eq(true))
         .select(AssignmentInvitationInfoRecord::as_select())
+        .get_result::<AssignmentInvitationInfoRecord>(conn)
+        .await
+        .optional()
+        .map_err(diesel)?
+        .ok_or_else(no_pending_invitation)?;
+
+    record_into_info(record)
+}
+
+/// Locks the selected invitation and requires that it is still pending.
+#[instrument(level = "info", skip_all)]
+pub async fn lock_pending_info_by_id(
+    conn: &mut RdbConn,
+    id: &str,
+) -> BaseRest<AssignmentInvitationInfo> {
+    //
+    let record = t_assignment_invitation
+        .filter(f_id.eq(id))
+        .filter(f_pending.eq(true))
+        .select(AssignmentInvitationInfoRecord::as_select())
         .for_update()
         .get_result::<AssignmentInvitationInfoRecord>(conn)
         .await
         .optional()
         .map_err(diesel)?
-        .ok_or_else(|| {
-            //
-            expected_error! {
-                ExpectedVariant::Args,
-                message: trl("error-no-pending-invitation");
-                error_variant = ?ExpectedVariant::Args,
-                invitation_code_length = code.len(),
-                pending = true,
-                stage = "get_info_by_code_excluded",
-                "no pending assignment invitation",
-            }
-        })?;
+        .ok_or_else(no_pending_invitation)?;
 
     record_into_info(record)
 }
@@ -227,4 +236,14 @@ fn record_into_info(
     record: AssignmentInvitationInfoRecord,
 ) -> BaseRest<AssignmentInvitationInfo> {
     record.try_into()
+}
+
+// Builds the expected error for a missing or consumed invitation.
+fn no_pending_invitation() -> BaseError {
+    //
+    expected_error! {
+        ExpectedVariant::Args,
+        message: trl("error-no-pending-invitation");
+        "no pending assignment invitation",
+    }
 }

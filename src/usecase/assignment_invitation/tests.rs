@@ -127,6 +127,7 @@ fn comic(id: &str, workset_id: &str) -> ComicInfo {
         workset: None,
         team: None,
         creator: None,
+        tags: None,
         last_active_at: time,
         archived_at: None,
         created_at: time,
@@ -171,6 +172,8 @@ fn member(user_id: &str, role_mask: RoleMask) -> MemberInfo {
         team_id: "team--00000000001".into(),
         user: None,
         team: None,
+        working_state: None,
+        tags: None,
         roles: role_mask,
     }
 }

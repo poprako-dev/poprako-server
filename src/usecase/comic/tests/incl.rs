@@ -101,3 +101,79 @@ async fn get_info_denies_member_of_another_team() {
 
     assert_expected_variant(&error, ExpectedVariant::Perm);
 }
+
+// set_tags(set_tags)(positive): only the owning team's admin can edit active comics.
+#[tokio::test]
+async fn set_tags_checks_the_owning_team_and_freezes_archived_comics() {
+    let mock = Mock::new();
+
+    seed_included_comic(&mock);
+
+    let mut translator = admin_member("translator", "team--00000000001");
+
+    translator.roles = RoleMask::from(RoleField::TRANSLATOR);
+
+    mock.seed_member(translator);
+
+    mock.seed_member(admin_member("translator", "another-team"));
+
+    let id = "comic--00000000001";
+
+    let admin = "user--00000000001";
+
+    let instr = PutComicTagsInstr {
+        tags: vec!["A".into()],
+    };
+
+    set_tags((&mock, &mock), token(admin), id.into(), instr)
+        .await
+        .unwrap();
+
+    let duplicate = PutComicTagsInstr {
+        tags: vec!["new".into(), "other".into(), "new".into()],
+    };
+
+    let error = set_tags((&mock, &mock), token(admin), id.into(), duplicate)
+        .await
+        .unwrap_err();
+
+    assert_expected_variant(&error, ExpectedVariant::Args);
+
+    let error = set_tags(
+        (&mock, &mock),
+        token("translator"),
+        id.into(),
+        PutComicTagsInstr::default(),
+    )
+    .await
+    .unwrap_err();
+
+    assert_expected_variant(&error, ExpectedVariant::Perm);
+
+    let instr = GetComicInfoInstr {
+        incl: vec![ComicInclOpt::Tags, ComicInclOpt::Workset],
+    };
+
+    let view = get_info((&mock, &mock), token(admin), id.into(), instr)
+        .await
+        .unwrap();
+
+    assert_eq!(view.tags, Some(vec!["A".into()]));
+
+    let mut archived = comic("archived", "workset--00000000001", 1);
+
+    archived.archived_at = Some(OffsetDateTime::now_utc());
+
+    mock.seed_comic(archived);
+
+    for tags in [Vec::new(), vec!["A".into()]] {
+        let instr = PutComicTagsInstr { tags };
+
+        let error =
+            set_tags((&mock, &mock), token(admin), "archived".into(), instr)
+                .await
+                .unwrap_err();
+
+        assert_expected_variant(&error, ExpectedVariant::Args);
+    }
+}

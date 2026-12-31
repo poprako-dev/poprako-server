@@ -1,4 +1,7 @@
 //! Mock member repository operations for in-memory testing.
+// Team-scoped assignment reads.
+mod work;
+
 use poprako_orchestra::{Run, Step};
 use tracing::instrument;
 
@@ -9,8 +12,9 @@ use crate::model::read::spec::member::MemberListSpec;
 use crate::model::write::member::MemberEntry;
 use crate::part::nucl::ReptRead;
 use crate::part::repo::oper::member::{
-    CreateMember, DeleteMember, FindMemberInfo, GetMemberInfo, ListMemberInfos,
-    LockTeamMemberInfos, UpdateMember,
+    CreateMember, DeleteMember, DeleteMemberTags, FindMemberInfo,
+    GetMemberInfo, ListMemberInfos, LockTeamMemberInfos, UpdateMember,
+    UpsertMemberTags,
 };
 use crate::part_impl::repo::mock_impl::{
     Mock, MockContext, MockState, expected, now,
@@ -105,6 +109,8 @@ fn create_member(
         team_id: entry.team_id.clone(),
         user: None,
         team: None,
+        working_state: None,
+        tags: None,
         roles: entry.roles,
     };
 
@@ -166,6 +172,18 @@ fn get_member_info(
     apply_user_incl(state, &mut member_info, include_user);
 
     apply_team_incl(state, &mut member_info, include_team);
+
+    member_info.tags = incls.contains(&MemberInclOpt::Tags).then(|| {
+        state
+            .member_tags
+            .get(&member_info.id)
+            .cloned()
+            .unwrap_or_default()
+    });
+
+    if incls.contains(&MemberInclOpt::WorkingState) {
+        work::populate_working_state(state, &mut member_info);
+    }
 
     accept!(member_info)
 }
@@ -244,13 +262,6 @@ fn list_member_infos(
 
     let include_team = incls.contains(&MemberInclOpt::Team);
 
-    for member_info in &mut member_infos {
-        //
-        apply_user_incl(state, member_info, include_user);
-
-        apply_team_incl(state, member_info, include_team);
-    }
-
     member_infos.sort_by(|left, right| {
         //
         right
@@ -259,18 +270,32 @@ fn list_member_infos(
             .then_with(|| left.id.cmp(&right.id))
     });
 
-    let offset = offset as usize;
+    let mut page = member_infos
+        .into_iter()
+        .skip(offset as usize)
+        .take(limit as usize)
+        .collect::<Vec<_>>();
 
-    let limit = limit as usize;
-
-    if offset >= member_infos.len() {
-        Vec::new()
-    } else {
+    for member_info in &mut page {
         //
-        let end = std::cmp::min(offset + limit, member_infos.len());
+        apply_user_incl(state, member_info, include_user);
 
-        (*member_infos.get(offset..end).unwrap()).to_vec()
+        apply_team_incl(state, member_info, include_team);
+
+        member_info.tags = incls.contains(&MemberInclOpt::Tags).then(|| {
+            state
+                .member_tags
+                .get(&member_info.id)
+                .cloned()
+                .unwrap_or_default()
+        });
+
+        if incls.contains(&MemberInclOpt::WorkingState) {
+            work::populate_working_state(state, member_info);
+        }
     }
+
+    page
 }
 
 impl<'a> Run<ListMemberInfos<'a>> for Mock {
@@ -479,6 +504,49 @@ impl<'a> Step<DeleteMember<'a>, MockContext> for Mock {
             .ok_or_else(|| expected("error-member-not-found"))?;
 
         context.state.members.remove(position);
+
+        context.state.member_tags.remove(oper.id);
+
+        accept!(())
+    }
+}
+
+impl Step<UpsertMemberTags<'_>, MockContext> for Mock {
+    // Tag changes share the permission check's transaction.
+    type Level = ReptRead;
+
+    // Adapter failures use the server error type.
+    type Error = BaseError;
+
+    #[instrument(level = "info", skip_all)]
+    async fn step(
+        &self,
+        context: &mut MockContext,
+        oper: &UpsertMemberTags<'_>,
+    ) -> Result<(), Self::Error> {
+        context
+            .state
+            .member_tags
+            .insert(oper.id.to_owned(), oper.tags.to_vec());
+
+        accept!(())
+    }
+}
+
+impl Step<DeleteMemberTags<'_>, MockContext> for Mock {
+    // Tag changes share the permission check's transaction.
+    type Level = ReptRead;
+
+    // Adapter failures use the server error type.
+    type Error = BaseError;
+
+    #[instrument(level = "info", skip_all)]
+    async fn step(
+        &self,
+        context: &mut MockContext,
+        oper: &DeleteMemberTags<'_>,
+    ) -> Result<(), Self::Error> {
+        context.state.member_tags.remove(oper.id);
 
         accept!(())
     }

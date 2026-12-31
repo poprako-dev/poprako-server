@@ -77,6 +77,7 @@ error-not-found = Record not found
 error-comic-not-found = Comic not found
 error-avatar-version-mismatch = Avatar image version does not match
 error-cover-version-mismatch = Cover image version does not match
+error-duplicate-tag = Tags must be unique
 error-duplicate-page-id = Source page manifest contains a duplicate explicit page id
 error-invalid-image-byte-length = Image length must be between {$min_bytes} byte and {$max_mib} MiB
 error-chapter-published-frozen = Published chapters cannot be modified

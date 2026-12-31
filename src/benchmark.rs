@@ -448,6 +448,7 @@ fn comic_archive_snapshot(
             workset: None,
             team: None,
             creator: None,
+            tags: None,
             last_active_at: archived_at,
             archived_at: None,
             created_at: archived_at,

@@ -9,7 +9,7 @@ use crate::model::read::proj::member::MemberInfo;
 use crate::model::read::proj::termbase::TermbaseInfo;
 use crate::part::repo::member::MemberRepo;
 use crate::part::repo::member_invitation::MemberInvitationRepo;
-use crate::part::repo::oper::member::FindMemberInfo;
+use crate::part::repo::oper::member::{FindMemberInfo, GetMemberInfo};
 use crate::part::repo::oper::member_invitation::GetMemberInvitationInfo;
 use crate::part::repo::oper::team::ResolveTeamId;
 use crate::part::repo::oper::workset::GetWorksetInfo;
@@ -22,6 +22,34 @@ use crate::usecase::internal::util::LoadMode;
 pub struct MemberLoader;
 
 impl MemberLoader {
+    /// Loads a target membership and the caller's membership in its team.
+    pub async fn load_infos_from_member<C, R>(
+        repo: &R,
+        user_id: &str,
+        member_id: &str,
+    ) -> BaseRest<(MemberInfo, MemberInfo)>
+    where
+        C: Context,
+        R: MemberRepo<C> + Sync,
+    {
+        let member_info = GetMemberInfo {
+            id: member_id,
+            incls: &[],
+        }
+        .run_on(repo)
+        .await?;
+
+        let caller_member_info = Self::load_info_from_team::<C, R>(
+            repo,
+            LoadMode::Run,
+            user_id,
+            &member_info.team_id,
+        )
+        .await?;
+
+        accept!((member_info, caller_member_info))
+    }
+
     /// Finds optional membership in the team that owns a chapter.
     pub async fn find_info_from_chapter<C, R>(
         repo: &R,

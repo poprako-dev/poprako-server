@@ -69,14 +69,6 @@ pub enum ListAssignmentInfos<'a, 'b> {
     },
 }
 
-/// Lists and exclusively locks all assignment rows under a chapter.
-#[derive(Oper)]
-#[oper(output = Vec<AssignmentInfo>)]
-pub struct ListAssignmentInfosExcluded<'a> {
-    /// Chapter identifier.
-    pub chapter_id: &'a str,
-}
-
 /// Creates an assignment.
 #[derive(Oper)]
 #[oper(output = AssignmentInfo)]
