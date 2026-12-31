@@ -26,7 +26,7 @@
 import assert from "node:assert/strict";
 
 import { testEnv } from "../config/env.ts";
-import { expectError, expectNoContent, expectSuccessList } from "../http/assertions.ts";
+import { expectError, expectNoContent, expectSuccessData, expectSuccessList } from "../http/assertions.ts";
 import type { ErrorBody, SuccessBody } from "../http/apiClient.ts";
 import { ApiClient } from "../http/apiClient.ts";
 import {
@@ -35,9 +35,11 @@ import {
     getMyInfo,
     getUserInfo,
     listMyMembers,
+    listTeamMembers,
     listTeams,
     registerInvitee,
 } from "../http/fixtures.ts";
+import type { ComicInfoView, ListComicInfosVal, MemberInfoView } from "../http/types.ts";
 import { nickname, password, qid, titled } from "../state/prefix.ts";
 import { ROLE } from "../state/roles.ts";
 import { OUTSIDER_PERSONA, type RunCtx, type UserClient } from "../state/runCtx.ts";
@@ -90,6 +92,51 @@ export async function runIt09Module(ctx: RunCtx): Promise<void> {
 
     // ---------- I1.4 outsider cannot see/touch default-team descendants ----------
 
+    const defaultMemberId = trans01.memberIds[defaultTeamId];
+
+    assert.ok(defaultMemberId);
+
+    // I1.tags: only the membership owner can change tags.
+    const memberPath = `/api/v1/members/${defaultMemberId}`;
+    const memberTags = `${memberPath}/tags`;
+    const tags = ["日语", "A,B", "a,b"];
+    const duplicate = { tags: ["new", "other", "new"] };
+    expectNoContent(await trans01.api.put<null>(memberTags, { tags }));
+    expectError(await ctx.sadmin.put<ErrorBody>(memberTags, { tags: [] }), 403, 4);
+    expectError(await ctx.sadmin.delete<ErrorBody>(memberTags), 403, 4);
+    const plain = expectSuccessData<MemberInfoView>(await ctx.sadmin.get(memberPath), 200);
+    assert.equal(Object.hasOwn(plain, "tags"), false);
+    const readTags = async () =>
+        expectSuccessData<MemberInfoView>(await ctx.sadmin.get(`${memberPath}?incl=tags`), 200).tags;
+    assert.deepEqual(await readTags(), tags);
+    expectError(await trans01.api.put<ErrorBody>(memberTags, duplicate), 422, 2);
+    assert.deepEqual(await readTags(), tags);
+    const mine = await listMyMembers(trans01.api, "&incl=tags");
+    const teamMembers = await listTeamMembers(ctx.sadmin, defaultTeamId, "&incl=user&incl=tags");
+    for (const members of [mine, teamMembers]) {
+        assert.deepEqual(members.find((member) => member.id === defaultMemberId)?.tags, tags);
+    }
+    expectNoContent(await trans01.api.put<null>(memberTags, { tags: [] }));
+    assert.deepEqual(await readTags(), []);
+    expectNoContent(await trans01.api.put<null>(memberTags, { tags }));
+    expectNoContent(await trans01.api.delete<null>(memberTags));
+    expectNoContent(await trans01.api.delete<null>(memberTags));
+    assert.deepEqual(await readTags(), []);
+
+    expectError(await outsiderApi.get<ErrorBody>(`/api/v1/members/${defaultMemberId}?incl=working_state`), 403, 4);
+    expectError(
+        await outsiderApi.get<ErrorBody>(`/api/v1/members/${defaultMemberId}/participations?offset=0&limit=20`),
+        403,
+        4,
+    );
+    expectError(
+        await outsiderApi.get<ErrorBody>(
+            `/api/v1/members?owner_id=${trans01.userId}&incl=working_state&offset=0&limit=20`,
+        ),
+        403,
+        4,
+    );
+
     // user-scoped team list returns only the second team
     const outsiderTeams = await listTeams(outsiderApi, outsiderUserId);
 
@@ -105,50 +152,70 @@ export async function runIt09Module(ctx: RunCtx): Promise<void> {
     // outsider list default-team worksets -> 403/4
     expectError(await outsiderApi.get<ErrorBody>(`/api/v1/teams/${defaultTeamId}/worksets?offset=0&limit=20`), 403, 4);
 
-    // outsider get a default-team workset -> 403/4 (if it_02 created any)
+    // The it_02 fixtures are required for comic isolation and tag checks.
     const defaultWorksetId = ctx.ids.worksetIds["连载池"];
 
-    if (defaultWorksetId) {
-        expectError(await outsiderApi.get<ErrorBody>(`/api/v1/worksets/${defaultWorksetId}`), 403, 4);
+    assert.ok(defaultWorksetId);
+    expectError(await outsiderApi.get<ErrorBody>(`/api/v1/worksets/${defaultWorksetId}`), 403, 4);
 
-        // outsider list comics / chapters / pages / units on default-team descendants
+    // outsider list comics / chapters / pages / units on default-team descendants
+    expectError(
+        await outsiderApi.get<ErrorBody>(`/api/v1/worksets/${defaultWorksetId}/comics?offset=0&limit=20`),
+        403,
+        4,
+    );
+
+    const defaultComicId = ctx.ids.comicIds["星尘旅人"];
+
+    assert.ok(defaultComicId);
+    // I1.tags: only the comic's own team administrator can change tags.
+    const comicPath = `/api/v1/comics/${defaultComicId}`;
+    const comicTags = `${comicPath}/tags`;
+    expectNoContent(await ctx.sadmin.put<null>(comicTags, { tags: ["old"] }));
+    expectNoContent(await ctx.sadmin.put<null>(comicTags, { tags }));
+    expectError(await trans01.api.put<ErrorBody>(comicTags, { tags: [] }), 403, 4);
+    expectError(await trans01.api.delete<ErrorBody>(comicTags), 403, 4);
+    expectError(await outsiderApi.put<ErrorBody>(comicTags, { tags }), 403, 4);
+    const readComicTags = async () =>
+        expectSuccessData<ComicInfoView>(await trans01.api.get(`${comicPath}?incl=tags`), 200).tags;
+    assert.deepEqual(await readComicTags(), tags);
+    expectError(await ctx.sadmin.put<ErrorBody>(comicTags, duplicate), 422, 2);
+    assert.deepEqual(await readComicTags(), tags);
+    const comics = expectSuccessData<ListComicInfosVal>(
+        await trans01.api.get(`/api/v1/worksets/${defaultWorksetId}/comics?incl=tags&offset=0&limit=50`),
+        200,
+    ).comics;
+    assert.deepEqual(comics.find((comic) => comic.id === defaultComicId)?.tags, tags);
+    expectNoContent(await ctx.sadmin.delete<null>(comicTags));
+    assert.deepEqual(await readComicTags(), []);
+    expectNoContent(await ctx.sadmin.put<null>(comicTags, { tags }));
+    expectNoContent(await ctx.sadmin.put<null>(comicTags, { tags: [] }));
+    assert.deepEqual(await readComicTags(), []);
+
+    expectError(await outsiderApi.get<ErrorBody>(`/api/v1/comics/${defaultComicId}?incl=workset.team`), 403, 4);
+
+    expectError(
+        await outsiderApi.get<ErrorBody>(`/api/v1/comics/${defaultComicId}/chapters?offset=0&limit=20`),
+        403,
+        4,
+    );
+
+    if (ctx.main) {
+        expectError(await outsiderApi.get<ErrorBody>(`/api/v1/chapters/${ctx.main.chapterId}`), 403, 4);
+
         expectError(
-            await outsiderApi.get<ErrorBody>(`/api/v1/worksets/${defaultWorksetId}/comics?offset=0&limit=20`),
+            await outsiderApi.get<ErrorBody>(`/api/v1/chapters/${ctx.main.chapterId}/page-sources?offset=0&limit=20`),
             403,
             4,
         );
 
-        const defaultComicId = ctx.ids.comicIds["星尘旅人"];
-
-        if (defaultComicId) {
-            expectError(await outsiderApi.get<ErrorBody>(`/api/v1/comics/${defaultComicId}?incl=workset.team`), 403, 4);
-
-            expectError(
-                await outsiderApi.get<ErrorBody>(`/api/v1/comics/${defaultComicId}/chapters?offset=0&limit=20`),
-                403,
-                4,
-            );
-
-            if (ctx.main) {
-                expectError(await outsiderApi.get<ErrorBody>(`/api/v1/chapters/${ctx.main.chapterId}`), 403, 4);
-
-                expectError(
-                    await outsiderApi.get<ErrorBody>(
-                        `/api/v1/chapters/${ctx.main.chapterId}/page-sources?offset=0&limit=20`,
-                    ),
-                    403,
-                    4,
-                );
-
-                expectError(
-                    await outsiderApi.get<ErrorBody>(
-                        `/api/v1/chapters/${ctx.main.chapterId}/workflow-records?offset=0&limit=20`,
-                    ),
-                    403,
-                    4,
-                );
-            }
-        }
+        expectError(
+            await outsiderApi.get<ErrorBody>(
+                `/api/v1/chapters/${ctx.main.chapterId}/workflow-records?offset=0&limit=20`,
+            ),
+            403,
+            4,
+        );
     }
 
     // outsider create comment / announcement / member invitation / assignment

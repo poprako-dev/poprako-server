@@ -7,7 +7,7 @@ use crate::model::write::user::UserEntry;
 use crate::part::nucl::ReptRead;
 use crate::part::repo::oper::user::{
     CreateUser, FindUserInfo, GetUserCredential, GetUserInfo,
-    GetUserInfoExcluded, UpdateUser,
+    GetUserInfoExcluded, LockUserIdentity, UpdateUser,
 };
 use crate::part_impl::repo::mock_impl::{
     Mock, MockContext, MockState, expected, now,
@@ -295,6 +295,21 @@ impl<'a> Step<GetUserInfoExcluded<'a>, MockContext> for Mock {
         &self,
         context: &mut MockContext,
         oper: &GetUserInfoExcluded<'a>,
+    ) -> BaseRest<UserInfo> {
+        get_user_info(&context.state, oper.id)
+    }
+}
+
+impl Step<LockUserIdentity<'_>, MockContext> for Mock {
+    type Level = ReptRead;
+
+    type Error = BaseError;
+
+    #[instrument(level = "info", skip_all)]
+    async fn step(
+        &self,
+        context: &mut MockContext,
+        oper: &LockUserIdentity<'_>,
     ) -> BaseRest<UserInfo> {
         get_user_info(&context.state, oper.id)
     }

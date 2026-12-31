@@ -4,8 +4,8 @@ use poprako_orchestra::drive;
 use crate::part::repo::oper::assignment_invitation::{
     CreateAssignmentInvitation, DeleteAssignmentInvitations,
     GetAssignmentInvitationInfo, GetAssignmentInvitationInfoExcluded,
-    ListAssignmentInvitationInfos, MarkAssignmentInvitationUsed,
-    PurgeExpiredAssignmentInvitation,
+    GetPendingAssignmentInvitationInfo, ListAssignmentInvitationInfos,
+    MarkAssignmentInvitationUsed, PurgeExpiredAssignmentInvitation,
 };
 use crate::result::BaseError;
 
@@ -16,6 +16,7 @@ use crate::result::BaseError;
     run(
         for<'a> ListAssignmentInvitationInfos<'a>,
         for<'a> GetAssignmentInvitationInfo<'a>,
+        for<'a> GetPendingAssignmentInvitationInfo<'a>,
         for<'a> PurgeExpiredAssignmentInvitation<'a>,
     ),
     step(

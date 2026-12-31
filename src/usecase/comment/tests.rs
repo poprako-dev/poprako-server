@@ -71,6 +71,8 @@ fn member(
         team_id: team_id.into(),
         user: None,
         team: None,
+        working_state: None,
+        tags: None,
         roles: role_mask,
     }
 }

@@ -2141,6 +2141,82 @@
         }
       }
     },
+    "/api/v1/comics/{comic_id}/tags": {
+      "put": {
+        "tags": [
+          "comics"
+        ],
+        "summary": "Replace the comic's tags. Owning team administrator only.",
+        "operationId": "put_tags",
+        "parameters": [
+          {
+            "name": "comic_id",
+            "in": "path",
+            "description": "Comic ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutComicTagsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Tags replaced"
+          },
+          "403": {
+            "description": "Owning team administrator required"
+          },
+          "409": {
+            "description": "Transaction conflict"
+          },
+          "422": {
+            "description": "Comic not found or archived, or duplicate tags"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "comics"
+        ],
+        "summary": "Clear the comic's tags. Owning team administrator only.",
+        "operationId": "delete_tags",
+        "parameters": [
+          {
+            "name": "comic_id",
+            "in": "path",
+            "description": "Comic ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Tags cleared"
+          },
+          "403": {
+            "description": "Owning team administrator required"
+          },
+          "409": {
+            "description": "Transaction conflict"
+          },
+          "422": {
+            "description": "Comic not found or archived"
+          }
+        }
+      }
+    },
     "/api/v1/comics/{comic_id}/termbases": {
       "get": {
         "tags": [
@@ -2430,7 +2506,7 @@
           "members"
         ],
         "summary": "`GET /api/v1/members` — list members by team or owner.",
-        "description": "Lists members. Exactly one of `owner_id` or `team_id` is required. In `owner_id` mode, `role`, `qid`, and `fuzzy_nickname` must be omitted. In `team_id` mode, `fuzzy_nickname`, `qid`, and `role` are optional and combine with AND; `qid` matches exactly after trimming. `incl` embeds related rows. Examples: `/api/v1/members?team_id=t_1&fuzzy_nickname=al&role=1&incl=user`, `/api/v1/members?team_id=t_1&qid=123456789`, `/api/v1/members?owner_id=u_1&incl=team`.",
+        "description": "Lists members. Exactly one of `owner_id` or `team_id` is required. In `owner_id` mode, `role`, `qid`, and `fuzzy_nickname` must be omitted. In `team_id` mode, `fuzzy_nickname`, `qid`, and `role` are optional and combine with AND; `qid` matches exactly after trimming. `incl=working_state` adds team workload. In owner mode it is available for the caller's own memberships. Examples: `/api/v1/members?team_id=t_1&fuzzy_nickname=al&role=1&incl=user`, `/api/v1/members?team_id=t_1&qid=123456789`, `/api/v1/members?owner_id=u_1&incl=team`.",
         "operationId": "list_infos",
         "parameters": [
           {
@@ -2481,7 +2557,7 @@
           {
             "name": "incl",
             "in": "query",
-            "description": "Related rows to embed. Repeatable. Values: `user`, `team`.",
+            "description": "Related rows to embed. Repeatable. Values: `user`, `team`, `working_state`, `tags`.",
             "required": false,
             "schema": {
               "type": "array",
@@ -2523,7 +2599,7 @@
             }
           },
           "403": {
-            "description": "No perm to list members in this team"
+            "description": "Team membership or workload access required"
           },
           "422": {
             "description": "Exactly one of owner_id or team_id is required, or owner_id combined with role/qid/fuzzy_nickname"
@@ -2617,7 +2693,7 @@
           {
             "name": "incl",
             "in": "query",
-            "description": "Related rows to embed. Repeatable. Values: `user`, `team`.",
+            "description": "Related data to embed. Repeatable. Values: `user`, `team`, `working_state`, `tags`.",
             "required": false,
             "schema": {
               "type": "array",
@@ -2665,6 +2741,57 @@
       }
     },
     "/api/v1/members/{member_id}": {
+      "get": {
+        "tags": [
+          "members"
+        ],
+        "summary": "`GET /api/v1/members/{member_id}` — fetch one team membership.",
+        "operationId": "get_info",
+        "parameters": [
+          {
+            "name": "member_id",
+            "in": "path",
+            "description": "Member ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "incl",
+            "in": "query",
+            "description": "Related data to embed. Repeatable. Values: `user`, `team`, `working_state`, `tags`.",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/MemberInclOpt"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Member detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpBody_MemberInfoObj"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameters"
+          },
+          "403": {
+            "description": "No permission to view this team member"
+          },
+          "422": {
+            "description": "Member not found"
+          }
+        }
+      },
       "delete": {
         "tags": [
           "members"
@@ -2694,6 +2821,76 @@
           },
           "409": {
             "description": "Serializable conflict; retry the complete request"
+          }
+        }
+      }
+    },
+    "/api/v1/members/{member_id}/participations": {
+      "get": {
+        "tags": [
+          "members"
+        ],
+        "summary": "`GET /api/v1/members/{member_id}/participations` — list team work.",
+        "operationId": "list_participations",
+        "parameters": [
+          {
+            "name": "member_id",
+            "in": "path",
+            "description": "Member ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "unfinished_only",
+            "in": "query",
+            "description": "Return only assignments with at least one unfinished role.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Pagination offset.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum number of assignments to return.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ListLimit200"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current member assignments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpBody_Vec_MemberParticipationInfoObj"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameters"
+          },
+          "403": {
+            "description": "No permission to view this team member"
+          },
+          "422": {
+            "description": "Member not found"
           }
         }
       }
@@ -2741,6 +2938,82 @@
           },
           "422": {
             "description": "Path id does not match body id"
+          }
+        }
+      }
+    },
+    "/api/v1/members/{member_id}/tags": {
+      "put": {
+        "tags": [
+          "members"
+        ],
+        "summary": "Replace the member's tags. Membership owner only.",
+        "operationId": "put_tags",
+        "parameters": [
+          {
+            "name": "member_id",
+            "in": "path",
+            "description": "Member ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutMemberTagsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Tags replaced"
+          },
+          "403": {
+            "description": "Membership owner required"
+          },
+          "409": {
+            "description": "Transaction conflict"
+          },
+          "422": {
+            "description": "Member not found or duplicate tags"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "members"
+        ],
+        "summary": "Clear the member's tags. Membership owner only.",
+        "operationId": "delete_tags",
+        "parameters": [
+          {
+            "name": "member_id",
+            "in": "path",
+            "description": "Member ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Tags cleared"
+          },
+          "403": {
+            "description": "Membership owner required"
+          },
+          "409": {
+            "description": "Transaction conflict"
+          },
+          "422": {
+            "description": "Member not found"
           }
         }
       }
@@ -4969,7 +5242,7 @@
           {
             "name": "incl",
             "in": "query",
-            "description": "Related rows to embed. Repeatable. Values: `workset`, `workset.team`,\n`creator`. Dotted values imply their parent segments.",
+            "description": "Related rows to embed. Repeatable. Values: `workset`, `workset.team`,\n`creator`, `tags`. Dotted values imply their parent segments.",
             "required": false,
             "schema": {
               "type": "array",
@@ -6401,7 +6674,8 @@
         "enum": [
           "workset",
           "workset.team",
-          "creator"
+          "creator",
+          "tags"
         ]
       },
       "ComicInfoObj": {
@@ -6496,6 +6770,16 @@
             "type": "integer",
             "format": "int64",
             "description": "Timestamp of the most recent activity on the comic, in milliseconds since Unix epoch."
+          },
+          "tags": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Ordered tags, empty when requested but absent."
           },
           "team": {
             "oneOf": [
@@ -7928,6 +8212,16 @@
                 "format": "int64",
                 "description": "Timestamp of the most recent activity on the comic, in milliseconds since Unix epoch."
               },
+              "tags": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "description": "Ordered tags, empty when requested but absent."
+              },
               "team": {
                 "oneOf": [
                   {
@@ -8778,6 +9072,16 @@
                 "$ref": "#/components/schemas/RoleMask",
                 "description": "Bitmask of roles assigned to this member."
               },
+              "tags": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "description": "Ordered tags, empty when requested but absent."
+              },
               "team": {
                 "oneOf": [
                   {
@@ -8807,6 +9111,17 @@
               "user_id": {
                 "type": "string",
                 "description": "Owning user identifier."
+              },
+              "working_state": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MemberWorkingState",
+                    "description": "Current team workload, included when requested and authorized."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           }
@@ -10092,6 +10407,16 @@
                   "$ref": "#/components/schemas/RoleMask",
                   "description": "Bitmask of roles assigned to this member."
                 },
+                "tags": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Ordered tags, empty when requested but absent."
+                },
                 "team": {
                   "oneOf": [
                     {
@@ -10121,6 +10446,17 @@
                 "user_id": {
                   "type": "string",
                   "description": "Owning user identifier."
+                },
+                "working_state": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/MemberWorkingState",
+                      "description": "Current team workload, included when requested and authorized."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -10195,6 +10531,73 @@
                 "team_id": {
                   "type": "string",
                   "description": "Owning team identifier."
+                }
+              }
+            }
+          }
+        }
+      },
+      "HttpBody_Vec_MemberParticipationInfoObj": {
+        "type": "object",
+        "description": "Success response body wrapping a usecase value.\n\nSerializes as the standard JSON success envelope. HTTP metadata such as\nstatus code, extra headers, and `Set-Cookie` values are not part of the JSON\nbody.",
+        "required": [
+          "code",
+          "data"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Application-level success code, 0 for normal success.",
+            "example": 0,
+            "minimum": 0
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A member's participation in one chapter assignment.",
+              "required": [
+                "assignment_id",
+                "chapter_id",
+                "chapter_index",
+                "chapter_subtitle",
+                "comic_id",
+                "comic_title",
+                "roles"
+              ],
+              "properties": {
+                "assignment_id": {
+                  "type": "string",
+                  "description": "Assignment identifier."
+                },
+                "chapter_id": {
+                  "type": "string",
+                  "description": "Chapter identifier."
+                },
+                "chapter_index": {
+                  "type": "integer",
+                  "description": "Chapter number.",
+                  "minimum": 0
+                },
+                "chapter_subtitle": {
+                  "type": "string",
+                  "description": "Chapter subtitle."
+                },
+                "comic_id": {
+                  "type": "string",
+                  "description": "Comic identifier."
+                },
+                "comic_title": {
+                  "type": "string",
+                  "description": "Comic title."
+                },
+                "roles": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemberParticipationRoleInfoObj"
+                  },
+                  "description": "Assigned roles and their current completion timestamps."
                 }
               }
             }
@@ -11979,7 +12382,9 @@
         "description": "Incl opts for member info queries.\n\nEach opt embeds additional related data into the returned\n`MemberInfoView`.",
         "enum": [
           "user",
-          "team"
+          "team",
+          "working_state",
+          "tags"
         ]
       },
       "MemberInfoObj": {
@@ -12011,6 +12416,16 @@
             "$ref": "#/components/schemas/RoleMask",
             "description": "Bitmask of roles assigned to this member."
           },
+          "tags": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Ordered tags, empty when requested but absent."
+          },
           "team": {
             "oneOf": [
               {
@@ -12040,6 +12455,17 @@
           "user_id": {
             "type": "string",
             "description": "Owning user identifier."
+          },
+          "working_state": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MemberWorkingState",
+                "description": "Current team workload, included when requested and authorized."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -12103,6 +12529,88 @@
             "description": "Owning team identifier."
           }
         }
+      },
+      "MemberParticipationInfoObj": {
+        "type": "object",
+        "description": "A member's participation in one chapter assignment.",
+        "required": [
+          "assignment_id",
+          "chapter_id",
+          "chapter_index",
+          "chapter_subtitle",
+          "comic_id",
+          "comic_title",
+          "roles"
+        ],
+        "properties": {
+          "assignment_id": {
+            "type": "string",
+            "description": "Assignment identifier."
+          },
+          "chapter_id": {
+            "type": "string",
+            "description": "Chapter identifier."
+          },
+          "chapter_index": {
+            "type": "integer",
+            "description": "Chapter number.",
+            "minimum": 0
+          },
+          "chapter_subtitle": {
+            "type": "string",
+            "description": "Chapter subtitle."
+          },
+          "comic_id": {
+            "type": "string",
+            "description": "Comic identifier."
+          },
+          "comic_title": {
+            "type": "string",
+            "description": "Comic title."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberParticipationRoleInfoObj"
+            },
+            "description": "Assigned roles and their current completion timestamps."
+          }
+        }
+      },
+      "MemberParticipationRoleInfoObj": {
+        "type": "object",
+        "description": "A role participation record on one chapter assignment.",
+        "required": [
+          "role",
+          "assigned_at"
+        ],
+        "properties": {
+          "assigned_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Stored assignment timestamp for the current role, in Unix milliseconds.\nReplacing assignment roles can refresh this timestamp."
+          },
+          "completed_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Current workflow stage completion in Unix milliseconds, or publication time\nif publication closed the role. Null while the role remains unfinished."
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleField",
+            "description": "The role assigned to the member."
+          }
+        }
+      },
+      "MemberWorkingState": {
+        "type": "string",
+        "description": "Whether a team member has unfinished assigned work.",
+        "enum": [
+          "idle",
+          "busy"
+        ]
       },
       "MetricMinute": {
         "type": "object",
@@ -12784,6 +13292,40 @@
           }
         ],
         "description": "Tagged request representation shared by Patch deserialization and `OpenAPI`."
+      },
+      "PutComicTagsBody": {
+        "type": "object",
+        "description": "Replace the entire ordered collection of comic tags.",
+        "required": [
+          "tags"
+        ],
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ordered, unique strings. An empty array clears the tags.",
+            "uniqueItems": true
+          }
+        }
+      },
+      "PutMemberTagsBody": {
+        "type": "object",
+        "description": "Replace the entire ordered collection of member tags.",
+        "required": [
+          "tags"
+        ],
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ordered, unique strings. An empty array clears the tags.",
+            "uniqueItems": true
+          }
+        }
       },
       "RegisterAuthBody": {
         "type": "object",

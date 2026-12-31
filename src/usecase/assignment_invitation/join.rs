@@ -1,5 +1,5 @@
 //! Joining assignments through pending invitation codes.
-use poprako_orchestra::{AtLeast, Context, Nucl, OperStep as _};
+use poprako_orchestra::{AtLeast, Context, Nucl, OperRun as _, OperStep as _};
 use tracing::instrument;
 
 use poprako_obj_dept::ObjDeptView;
@@ -27,13 +27,14 @@ use crate::part::repo::oper::assignment::{
     CreateAssignment, FindAssignmentInfo, UpdateAssignmentRoles,
 };
 use crate::part::repo::oper::assignment_invitation::{
-    GetAssignmentInvitationInfoExcluded, MarkAssignmentInvitationUsed,
+    GetAssignmentInvitationInfoExcluded, GetPendingAssignmentInvitationInfo,
+    MarkAssignmentInvitationUsed,
 };
 use crate::part::repo::oper::chapter::GetChapterInfoExcluded;
 use crate::part::repo::oper::chapter_workflow_record::CreateChapterWorkflowRecords;
 use crate::part::repo::oper::comic::GetComicInfo;
 use crate::part::repo::oper::member::FindMemberInfo;
-use crate::part::repo::oper::user::GetUserInfoExcluded;
+use crate::part::repo::oper::user::{GetUserInfo, LockUserIdentity};
 use crate::part::repo::oper::workset::GetWorksetInfo;
 use crate::part::repo::user::UserRepo;
 use crate::part::repo::workset::WorksetRepo;
@@ -78,33 +79,48 @@ where
 
     let code = instr.code.trim();
 
+    let current_user_info = GetUserInfo {
+        id: &current_user_id,
+    }
+    .run_on(repo)
+    .await?;
+
+    let pending_invitation_info = GetPendingAssignmentInvitationInfo { code }
+        .run_on(repo)
+        .await?;
+
+    ensure_invitation_matches(&current_user_info, &pending_invitation_info)?;
+
     let assignment_info = nucl
         .coord(async move |context| {
             //
-            let current_user_info = GetUserInfoExcluded {
-                id: &current_user_id,
-            }
-            .step_on(repo, context)
-            .await?;
-
-            let assignment_invitation_info =
-                GetAssignmentInvitationInfoExcluded { code }
-                    .step_on(repo, context)
-                    .await?;
-
-            ensure_invitation_matches(
-                &current_user_info,
-                &assignment_invitation_info,
-            )?;
-
+            // Serialize invitation mutations with direct assignment writes on the Chapter.
             let chapter_info = GetChapterInfoExcluded {
-                id: &assignment_invitation_info.chapter_id,
+                id: &pending_invitation_info.chapter_id,
                 incls: &[],
             }
             .step_on(repo, context)
             .await?;
 
             chapter_complex::ensure_chapter_writable(&chapter_info)?;
+
+            let assignment_invitation_info =
+                GetAssignmentInvitationInfoExcluded {
+                    id: &pending_invitation_info.id,
+                }
+                .step_on(repo, context)
+                .await?;
+
+            let current_user_info = LockUserIdentity {
+                id: &current_user_id,
+            }
+            .step_on(repo, context)
+            .await?;
+
+            ensure_invitation_matches(
+                &current_user_info,
+                &assignment_invitation_info,
+            )?;
 
             let comic_info = GetComicInfo {
                 id: &chapter_info.comic_id,

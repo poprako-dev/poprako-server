@@ -11,7 +11,8 @@ use crate::api::http::object::workset::WorksetInfoObj;
 use crate::api::http::result::Wire;
 use crate::data::instr::comic::{
     AllocComicCoverInstr, CreateComicInstr, GetComicInfoInstr,
-    ListComicInfosInstr, MarkComicCoverUploadedInstr, UpdateComicInfoInstr,
+    ListComicInfosInstr, MarkComicCoverUploadedInstr, PutComicTagsInstr,
+    UpdateComicInfoInstr,
 };
 use crate::data::val::comic::{AllocComicCoverVal, CreateComicVal};
 use crate::data::view::comic::ComicInfoView;
@@ -306,6 +307,9 @@ pub struct ComicInfoObj {
     /// Resolved creator profile, included when the `creator` expansion option is requested.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub creator: Option<UserInfoObj>,
+    /// Ordered tags, empty when requested but absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tags: Option<Vec<String>>,
 
     /// Timestamp of the most recent activity on the comic, in milliseconds since Unix epoch.
     pub last_active_at: i64,
@@ -340,6 +344,7 @@ impl From<ComicInfoView> for ComicInfoObj {
             creator_id: value.creator_id,
             workset: value.workset.map(std::convert::Into::into),
             team: value.team.map(std::convert::Into::into),
+            tags: value.tags,
             creator: value.creator.map(std::convert::Into::into),
             last_active_at: value.last_active_at,
             is_archived: value.is_archived,
@@ -381,7 +386,7 @@ pub struct ComicListQuery {
     pub status: Option<ComicStatus>,
 
     /// Related rows to embed. Repeatable. Values: `workset`, `workset.team`,
-    /// `creator`. Dotted values imply their parent segments.
+    /// `creator`, `tags`. Dotted values imply their parent segments.
     #[serde(default)]
     pub incl: Vec<ComicInclOpt>,
 
@@ -396,4 +401,20 @@ pub struct ComicListQuery {
 
     /// Maximum number of items to return.
     pub limit: PubListLimit,
+}
+
+/// Replace the entire ordered collection of comic tags.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "swagger", derive(ToSchema))]
+pub struct PutComicTagsBody {
+    /// Ordered, unique strings. An empty array clears the tags.
+    #[cfg_attr(feature = "swagger", schema(value_type = HashSet<String>))]
+    pub tags: Vec<String>,
+}
+
+impl From<PutComicTagsBody> for PutComicTagsInstr {
+    // Convert the wire body into the use-case input.
+    fn from(value: PutComicTagsBody) -> Self {
+        Self { tags: value.tags }
+    }
 }

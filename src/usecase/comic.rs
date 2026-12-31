@@ -16,10 +16,10 @@ use tracing::instrument;
 use poprako_obj_dept::ObjDeptView;
 use poprako_util::i18n::trl;
 
-use crate::complex::comic as comic_complex;
-use crate::complex::comic::perm as comic_perm_complex;
+use crate::complex::{comic as comic_complex, tag as tag_complex};
 use crate::data::instr::comic::{
-    CreateComicInstr, GetComicInfoInstr, UpdateComicInfoInstr,
+    CreateComicInstr, GetComicInfoInstr, PutComicTagsInstr,
+    UpdateComicInfoInstr,
 };
 use crate::data::val::comic::CreateComicVal;
 use crate::data::view::comic::ComicInfoView;
@@ -35,7 +35,10 @@ use crate::part::repo::chapter::ChapterRepo;
 use crate::part::repo::chapter_workflow_record::ChapterWorkflowRecordRepo;
 use crate::part::repo::comic::ComicRepo;
 use crate::part::repo::member::MemberRepo;
-use crate::part::repo::oper::comic::{CreateComic, GetComicInfo, UpdateComic};
+use crate::part::repo::oper::comic::{
+    CreateComic, DeleteComicTags, GetComicInfo, GetComicInfoExcluded,
+    UpdateComic, UpsertComicTags,
+};
 use crate::part::repo::oper::member::FindMemberInfo;
 use crate::part::repo::oper::subtree_delete::{
     LockSubtreeDeleteScope, MarkSubtree, SubtreeRoot,
@@ -78,6 +81,8 @@ where
         + Send
         + Sync,
 {
+    use crate::complex::comic::perm as comic_perm_complex;
+
     let member_info = MemberLoader::load_info_from_workset(
         repo,
         LoadMode::Run,
@@ -169,6 +174,8 @@ where
         + ObjDeptView<UserAvatar, C>
         + Sync,
 {
+    use crate::complex::comic::perm as comic_perm_complex;
+
     let member_info = MemberLoader::load_info_from_comic(
         repo,
         LoadMode::Run,
@@ -204,6 +211,8 @@ where
     C: Context,
     R: ComicRepo<C> + TeamRepo<C> + MemberRepo<C> + Sync,
 {
+    use crate::complex::comic::perm as comic_perm_complex;
+
     let member_info = MemberLoader::load_info_from_comic(
         repo,
         LoadMode::Run,
@@ -256,6 +265,8 @@ where
     C::Level: AtLeast<Serial>,
     R: SubtreeRepo<C> + WorksetRepo<C> + MemberRepo<C> + Send + Sync,
 {
+    use crate::complex::comic::perm as comic_perm_complex;
+
     let () = nucl
         .coord(async move |context| {
             //
@@ -308,6 +319,69 @@ where
             .await?;
 
             accept!(())
+        })
+        .await?;
+
+    accept!(())
+}
+
+/// Replace ordered comic tags or delete the collection when it is empty.
+#[instrument(
+    level = "info",
+    skip(nucl, repo, token, instr),
+    fields(actor_user_id = %token.user_id),
+)]
+pub async fn set_tags<N, C, R>(
+    (nucl, repo): (&N, &R),
+    token: UserToken,
+    id: String,
+    instr: PutComicTagsInstr,
+) -> BaseRest<()>
+where
+    C: Context + Send,
+    N: Nucl<Context = C, Error = BaseError> + Sync,
+    C::Level: AtLeast<ReptRead>,
+    R: ComicRepo<C> + TeamRepo<C> + MemberRepo<C> + Send + Sync,
+{
+    use crate::complex::comic::perm as comic_perm_complex;
+
+    let () = nucl
+        .coord(async move |context| {
+            //
+            let member_info = MemberLoader::load_info_from_comic(
+                repo,
+                LoadMode::Step { context },
+                &token.user_id,
+                &id,
+            )
+            .await?;
+
+            comic_perm_complex::ensure_user_can_update_info(&member_info)?;
+
+            let comic_info = GetComicInfoExcluded {
+                id: &id,
+                incls: &[],
+            }
+            .step_on(repo, context)
+            .await?;
+
+            comic_complex::ensure_comic_writable(&comic_info)?;
+
+            if instr.tags.is_empty() {
+                //
+                return DeleteComicTags { id: &id }
+                    .step_on(repo, context)
+                    .await;
+            }
+
+            tag_complex::ensure_unique(&instr.tags)?;
+
+            UpsertComicTags {
+                id: &id,
+                tags: &instr.tags,
+            }
+            .step_on(repo, context)
+            .await
         })
         .await?;
 

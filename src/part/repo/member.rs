@@ -5,8 +5,9 @@
 use poprako_orchestra::drive;
 
 use crate::part::repo::oper::member::{
-    CreateMember, DeleteMember, FindMemberInfo, GetMemberInfo, ListMemberInfos,
-    LockTeamMemberInfos, UpdateMember,
+    CreateMember, DeleteMember, DeleteMemberTags, FindMemberInfo,
+    GetMemberInfo, ListMemberInfos, ListMemberParticipations,
+    LockTeamMemberInfos, UpdateMember, UpsertMemberTags,
 };
 use crate::result::BaseError;
 
@@ -20,9 +21,12 @@ use crate::result::BaseError;
     run(
         for<'a> FindMemberInfo<'a>,
         for<'a> ListMemberInfos<'a>,
+        for<'a> ListMemberParticipations<'a>,
         for<'a, 'b> GetMemberInfo<'a, 'b>,
     ),
     step(
+        for<'a> UpsertMemberTags<'a>,
+        for<'a> DeleteMemberTags<'a>,
         for<'a> CreateMember<'a>,
         for<'a> UpdateMember<'a>,
         for<'a> ListMemberInfos<'a>,

@@ -43,6 +43,7 @@ fn comic(id: &str) -> ComicInfo {
         workset: None,
         team: None,
         creator: None,
+        tags: None,
 
         last_active_at: time,
         archived_at: None,
@@ -140,6 +141,8 @@ fn member(user_id: &str) -> MemberInfo {
 
         user: None,
         team: None,
+        working_state: None,
+        tags: None,
 
         roles: RoleMask::from(RoleField::TRANSLATOR),
     }

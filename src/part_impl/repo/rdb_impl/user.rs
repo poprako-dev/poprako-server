@@ -15,14 +15,15 @@ use crate::model::read::proj::user::{UserCredential, UserInfo};
 use crate::part::nucl::ReptRead;
 use crate::part::repo::oper::user::{
     CreateUser, FindUserInfo, GetUserCredential, GetUserInfo,
-    GetUserInfoExcluded, UpdateUser,
+    GetUserInfoExcluded, LockUserIdentity, UpdateUser,
 };
 use crate::part_impl::repo::RdbRepo;
 use crate::part_impl::repo::rdb_impl::user::account::{
     create, get_credential_by_qid, touch_last_active, update_password_hash,
 };
 use crate::part_impl::repo::rdb_impl::user::info::{
-    find_info_by_qid, get_info_by_id, get_info_by_id_excluded, update_info,
+    find_info_by_qid, get_info_by_id, get_info_by_id_excluded, lock_identity,
+    update_info,
 };
 use crate::result::{BaseError, BaseRest};
 use crate::shared::RdbContext;
@@ -193,5 +194,26 @@ where
         oper: &GetUserInfoExcluded<'_>,
     ) -> BaseRest<UserInfo> {
         get_info_by_id_excluded(context.conn(), oper.id).await
+    }
+}
+
+impl<L> Step<LockUserIdentity<'_>, RdbContext<L>> for RdbRepo
+where
+    L: Level + Send + AtLeast<ReptRead>,
+{
+    // Lock user identity while assignment membership is changed.
+    type Level = ReptRead;
+
+    // Repository operations expose the shared server error.
+    type Error = BaseError;
+
+    // Delegate the typed lock query to the user info adapter.
+    #[instrument(level = "info", skip_all)]
+    async fn step(
+        &self,
+        context: &mut RdbContext<L>,
+        oper: &LockUserIdentity<'_>,
+    ) -> BaseRest<UserInfo> {
+        lock_identity(context.conn(), oper.id).await
     }
 }

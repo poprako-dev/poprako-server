@@ -61,13 +61,19 @@ pub async fn update_info(
     accept!(())
 }
 
-/// Load user info by ID, locking the record for update.
+/// Loads a user and serializes profile writes without blocking foreign keys.
 #[instrument(level = "info", skip_all)]
 pub async fn get_info_by_id_excluded(
     conn: &mut RdbConn,
     id: &str,
 ) -> BaseRest<UserInfo> {
-    get_info(conn, id, true).await
+    get_info(conn, id, UserInfoLock::Profile).await
+}
+
+/// Loads a user and prevents changes to its ID or unique QID.
+#[instrument(level = "info", skip_all)]
+pub async fn lock_identity(conn: &mut RdbConn, id: &str) -> BaseRest<UserInfo> {
+    get_info(conn, id, UserInfoLock::Identity).await
 }
 
 /// Load a single user info by ID.
@@ -76,51 +82,48 @@ pub async fn get_info_by_id(
     conn: &mut RdbConn,
     id: &str,
 ) -> BaseRest<UserInfo> {
-    get_info(conn, id, false).await
+    get_info(conn, id, UserInfoLock::None).await
+}
+
+// Selects the lock needed by each user-info operation.
+enum UserInfoLock {
+    /// No row lock for standalone reads.
+    None,
+    /// Keep the identity stable while permitting non-key writes.
+    Identity,
+    /// Serialize profile writers while allowing foreign-key checks.
+    Profile,
 }
 
 // Load user info with optional record locking.
 async fn get_info(
     conn: &mut RdbConn,
     id: &str,
-    excluded: bool,
+    lock: UserInfoLock,
 ) -> BaseRest<UserInfo> {
     //
     let query = t_user
         .filter(f_id.eq(id))
         .select(UserInfoRecord::as_select());
 
-    let record = if excluded {
+    let record = match lock {
         //
-        query
-            .for_update()
-            .get_result::<UserInfoRecord>(conn)
-            .await
-            .optional()
-            .map_err(diesel)?
-    } else {
-        //
-        query
-            .get_result::<UserInfoRecord>(conn)
-            .await
-            .optional()
-            .map_err(diesel)?
+        UserInfoLock::None => query.get_result::<UserInfoRecord>(conn).await,
+
+        UserInfoLock::Identity => query.for_key_share().get_result(conn).await,
+
+        UserInfoLock::Profile => {
+            query.for_no_key_update().get_result(conn).await
+        }
     };
 
-    let operation = if excluded {
-        "lock user info"
-    } else {
-        "get user info"
-    };
-
-    let Some(record) = record else {
+    let Some(record) = record.optional().map_err(diesel)? else {
         //
         return Err(expected_error! {
             ExpectedVariant::Args,
             message: trl("error-user-not-found");
             error_variant = ?ExpectedVariant::Args,
             user_id = %id,
-            operation,
             "user operation rejected",
         });
     };

@@ -58,10 +58,18 @@ pub enum UpdateUser<'a> {
     },
 }
 
-/// Locks a user by identifier for an exclusive transactional read.
+/// Locks a user's profile against concurrent writes.
 #[derive(Oper)]
 #[oper(output = UserInfo)]
 pub struct GetUserInfoExcluded<'a> {
+    /// The unique user identifier.
+    pub id: &'a str,
+}
+
+/// Locks a user's identity keys while allowing writes to non-key fields.
+#[derive(Oper)]
+#[oper(output = UserInfo)]
+pub struct LockUserIdentity<'a> {
     /// The unique user identifier.
     pub id: &'a str,
 }

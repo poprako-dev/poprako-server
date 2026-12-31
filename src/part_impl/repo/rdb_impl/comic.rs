@@ -7,22 +7,28 @@ mod step_impl;
 #[cfg(all(test, feature = "rdb", feature = "repo_impl"))]
 pub mod tests;
 
+use diesel::prelude::{ExpressionMethods as _, QueryDsl as _};
+use diesel::upsert::excluded;
+use diesel_async::RunQueryDsl as _;
 use poprako_orchestra::{AtLeast, Level, Run, Step};
 use tracing::instrument;
 
 use crate::model::read::proj::comic::ComicInfo;
 use crate::part::nucl::ReptRead;
 use crate::part::repo::oper::comic::{
-    AllocComicChapterIndex, CreateComic, GetComicInfo, GetComicInfoExcluded,
-    ListComicInfos, TouchComicLastActive, UpdateComic, UpdateComicChapterCount,
+    AllocComicChapterIndex, CreateComic, DeleteComicTags, GetComicInfo,
+    GetComicInfoExcluded, ListComicInfos, TouchComicLastActive, UpdateComic,
+    UpdateComicChapterCount, UpsertComicTags,
 };
 use crate::part_impl::repo::RdbRepo;
 use crate::part_impl::repo::rdb_impl::comic::step_impl::{
     create, get_info_by_id, get_info_excluded, incr_chapter_next_index,
     list_infos, touch_last_active, update_chapter_count, update_info,
 };
+use crate::part_impl::repo::rdb_impl::schema::t_comic_tag;
 use crate::result::{BaseError, BaseRest};
 use crate::shared::RdbContext;
+use crate::shared::result::diesel;
 
 impl Run<GetComicInfo<'_, '_>> for RdbRepo {
     // Maps the `GetComicInfo` repository operation to non-transactional execution.
@@ -204,5 +210,66 @@ where
         oper: &TouchComicLastActive<'_>,
     ) -> BaseRest<()> {
         touch_last_active(context.conn(), oper.id).await
+    }
+}
+
+impl<L> Step<UpsertComicTags<'_>, RdbContext<L>> for RdbRepo
+where
+    L: Level + Send + AtLeast<ReptRead>,
+{
+    // Tag changes share the permission check's transaction.
+    type Level = ReptRead;
+
+    // Adapter failures use the server error type.
+    type Error = BaseError;
+
+    // Persist the complete ordered tag collection.
+    #[instrument(level = "info", skip_all)]
+    async fn step(
+        &self,
+        context: &mut RdbContext<L>,
+        oper: &UpsertComicTags<'_>,
+    ) -> Result<(), Self::Error> {
+        //
+        diesel::insert_into(t_comic_tag::table)
+            .values((
+                t_comic_tag::f_comic_id.eq(oper.id),
+                t_comic_tag::f_tags.eq(oper.tags),
+            ))
+            .on_conflict(t_comic_tag::f_comic_id)
+            .do_update()
+            .set(t_comic_tag::f_tags.eq(excluded(t_comic_tag::f_tags)))
+            .execute(context.conn())
+            .await
+            .map_err(diesel)?;
+
+        accept!(())
+    }
+}
+
+impl<L> Step<DeleteComicTags<'_>, RdbContext<L>> for RdbRepo
+where
+    L: Level + Send + AtLeast<ReptRead>,
+{
+    // Tag changes share the permission check's transaction.
+    type Level = ReptRead;
+
+    // Adapter failures use the server error type.
+    type Error = BaseError;
+
+    // Remove the stored tag collection.
+    #[instrument(level = "info", skip_all)]
+    async fn step(
+        &self,
+        context: &mut RdbContext<L>,
+        oper: &DeleteComicTags<'_>,
+    ) -> Result<(), Self::Error> {
+        //
+        diesel::delete(t_comic_tag::table.find(oper.id))
+            .execute(context.conn())
+            .await
+            .map_err(diesel)?;
+
+        accept!(())
     }
 }

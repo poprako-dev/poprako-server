@@ -14,13 +14,14 @@ use crate::part::nucl::ReptRead;
 use crate::part::repo::oper::assignment_invitation::{
     CreateAssignmentInvitation, DeleteAssignmentInvitations,
     GetAssignmentInvitationInfo, GetAssignmentInvitationInfoExcluded,
-    ListAssignmentInvitationInfos, MarkAssignmentInvitationUsed,
-    PurgeExpiredAssignmentInvitation,
+    GetPendingAssignmentInvitationInfo, ListAssignmentInvitationInfos,
+    MarkAssignmentInvitationUsed, PurgeExpiredAssignmentInvitation,
 };
 use crate::part_impl::repo::RdbRepo;
 use crate::part_impl::repo::rdb_impl::assignment_invitation::step_impl::{
-    create, delete, delete_by_chapter_id, get_info_by_code_excluded,
-    get_info_by_id, list_infos, mark_pending_as_used, purge_pending,
+    create, delete, delete_by_chapter_id, get_info_by_id,
+    get_pending_info_by_code, list_infos, lock_pending_info_by_id,
+    mark_pending_as_used, purge_pending,
 };
 use crate::result::{BaseError, BaseRest};
 use crate::shared::RdbContext;
@@ -51,6 +52,20 @@ impl Run<GetAssignmentInvitationInfo<'_>> for RdbRepo {
         oper: &GetAssignmentInvitationInfo<'_>,
     ) -> BaseRest<AssignmentInvitationInfo> {
         submit_query!(self.rdb_core, get_info_by_id, oper.id)
+    }
+}
+
+impl Run<GetPendingAssignmentInvitationInfo<'_>> for RdbRepo {
+    // Defines the adapter error exposed by this operation.
+    type Error = BaseError;
+
+    // Resolve the pending invitation before starting its locking transaction.
+    #[instrument(level = "info", skip_all)]
+    async fn run(
+        &self,
+        oper: &GetPendingAssignmentInvitationInfo<'_>,
+    ) -> BaseRest<AssignmentInvitationInfo> {
+        submit_query!(self.rdb_core, get_pending_info_by_code, oper.code)
     }
 }
 
@@ -98,19 +113,19 @@ impl<L> Step<GetAssignmentInvitationInfoExcluded<'_>, RdbContext<L>> for RdbRepo
 where
     L: Level + Send + AtLeast<ReptRead>,
 {
-    // Transactional lookup for invitation by code while skipping soft-excluded records.
+    // Transactional lock for an invitation that is still pending.
     type Level = ReptRead;
 
     // Defines the adapter error exposed by this operation.
     type Error = BaseError;
-    // Fetch by raw code and keep exclusion semantics required by this branch.
+    // Lock the specific invitation selected before the transaction.
     #[instrument(level = "info", skip_all)]
     async fn step(
         &self,
         context: &mut RdbContext<L>,
         oper: &GetAssignmentInvitationInfoExcluded<'_>,
     ) -> BaseRest<AssignmentInvitationInfo> {
-        get_info_by_code_excluded(context.conn(), oper.code).await
+        lock_pending_info_by_id(context.conn(), oper.id).await
     }
 }
 

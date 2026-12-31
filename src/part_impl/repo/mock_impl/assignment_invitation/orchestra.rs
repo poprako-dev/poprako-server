@@ -6,8 +6,8 @@ use crate::part::nucl::ReptRead;
 use crate::part::repo::oper::assignment_invitation::{
     CreateAssignmentInvitation, DeleteAssignmentInvitations,
     GetAssignmentInvitationInfo, GetAssignmentInvitationInfoExcluded,
-    ListAssignmentInvitationInfos, MarkAssignmentInvitationUsed,
-    PurgeExpiredAssignmentInvitation,
+    GetPendingAssignmentInvitationInfo, ListAssignmentInvitationInfos,
+    MarkAssignmentInvitationUsed, PurgeExpiredAssignmentInvitation,
 };
 use crate::part_impl::repo::mock_impl::{
     Mock, MockContext, MockState, expected, now,
@@ -98,6 +98,29 @@ impl<'a> Run<GetAssignmentInvitationInfo<'a>> for Mock {
     }
 }
 
+impl Run<GetPendingAssignmentInvitationInfo<'_>> for Mock {
+    // Defines the adapter error exposed by this operation.
+    type Error = BaseError;
+
+    #[instrument(level = "info", skip_all)]
+    async fn run(
+        &self,
+        oper: &GetPendingAssignmentInvitationInfo<'_>,
+    ) -> BaseRest<AssignmentInvitationInfo> {
+        let state = self.state.lock().unwrap();
+
+        let info = state
+            .assignment_invitations
+            .iter()
+            .find(|info| info.code == oper.code && info.is_pending)
+            .cloned();
+
+        drop(state);
+
+        info.ok_or_else(|| expected("error-no-pending-invitation"))
+    }
+}
+
 impl<'a> Step<CreateAssignmentInvitation<'a>, MockContext> for Mock {
     // Internal type alias for `Error`.
     type Level = ReptRead;
@@ -175,7 +198,7 @@ impl<'a> Step<GetAssignmentInvitationInfoExcluded<'a>, MockContext> for Mock {
             .state
             .assignment_invitations
             .iter()
-            .find(|info| info.code == oper.code && info.is_pending)
+            .find(|info| info.id == oper.id && info.is_pending)
             .cloned()
             .ok_or_else(|| expected("error-no-pending-invitation"))
     }

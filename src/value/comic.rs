@@ -37,6 +37,10 @@ pub enum ComicInclOpt {
     /// Embed the creating user (`creator`).
     #[serde(rename = "creator")]
     Creator,
+
+    /// Include the ordered tags.
+    #[serde(rename = "tags")]
+    Tags,
 }
 
 impl InclOpt for ComicInclOpt {
@@ -48,6 +52,8 @@ impl InclOpt for ComicInclOpt {
             Self::Workset => &[Self::Workset],
 
             Self::WorksetTeam => &[Self::Workset, Self::WorksetTeam],
+
+            Self::Tags => &[Self::Tags],
 
             Self::Creator => &[Self::Creator],
         }

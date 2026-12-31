@@ -3,7 +3,7 @@ use poprako_orchestra::drive;
 
 use crate::part::repo::oper::user::{
     CreateUser, FindUserInfo, GetUserCredential, GetUserInfo,
-    GetUserInfoExcluded, UpdateUser,
+    GetUserInfoExcluded, LockUserIdentity, UpdateUser,
 };
 use crate::result::BaseError;
 
@@ -25,6 +25,7 @@ use crate::result::BaseError;
         for<'a> FindUserInfo<'a>,
         for<'a> UpdateUser<'a>,
         for<'a> GetUserInfoExcluded<'a>,
+        for<'a> LockUserIdentity<'a>,
     ),
 )]
 pub trait UserRepo<C> {}

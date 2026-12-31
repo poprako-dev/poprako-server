@@ -11,6 +11,30 @@ use crate::value::member::MemberInclOpt;
 use crate::value::pagination::PubListLimit;
 use crate::value::role::{RoleField, RoleMask};
 
+/// Input for reading one membership.
+#[derive(Debug)]
+pub struct GetMemberInfoInstr {
+    /// Membership identifier.
+    pub member_id: String,
+    /// Requested optional information.
+    pub incl: Vec<MemberInclOpt>,
+}
+
+/// Input for listing one member's current chapter assignments.
+#[derive(Debug)]
+pub struct ListMemberParticipationsInstr {
+    /// Membership identifier.
+    pub member_id: String,
+
+    /// Keep only assignments with at least one unfinished role.
+    pub unfinished_only: bool,
+
+    /// Number of matching assignments to skip.
+    pub offset: u32,
+    /// Maximum number of assignments to return.
+    pub limit: PubListLimit,
+}
+
 /// Input parameters for creating a member.
 #[derive(Debug)]
 pub struct CreateMemberInstr {
@@ -163,4 +187,11 @@ pub struct UpdateMemberRolesInstr {
     pub id: String,
     /// New role bitmask to assign.
     pub roles: RoleMask,
+}
+
+/// Replace all tags on one member.
+#[derive(Default)]
+pub struct PutMemberTagsInstr {
+    /// Ordered, unique replacement tags. An empty collection clears the stored row.
+    pub tags: Vec<String>,
 }

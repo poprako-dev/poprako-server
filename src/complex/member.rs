@@ -1,11 +1,33 @@
 //! Complex domain logic for [Member] aggregates — ID generation and perm gates.
 /// Pure permission rules.
 pub mod perm {
+    use poprako_util::i18n::trl;
+
     use crate::complex::util::{
         check_user_is_team_admin, check_user_is_team_member,
     };
     use crate::model::read::proj::member::MemberInfo;
-    use crate::result::BaseRest;
+    use crate::result::{BaseRest, ExpectedVariant};
+
+    /// Only the membership owner may replace or clear their tags.
+    pub fn ensure_user_can_edit_tags(
+        member_info: &MemberInfo,
+        user_id: &str,
+    ) -> BaseRest<()> {
+        //
+        if member_info.user_id != user_id {
+            // Only the membership owner can mutate this collection.
+            //
+            return Err(expected_error! {
+                ExpectedVariant::Perm,
+                message: trl("error-forbidden");
+                member_id = %member_info.id,
+                "membership owner required",
+            });
+        }
+
+        accept!(())
+    }
 
     /// Verify the caller is a team admin of the given team.
     pub fn ensure_user_can_update_info(

@@ -34,7 +34,7 @@ use crate::api::http::object::chapter_workflow_record::{
 };
 use crate::api::http::object::comic::{
     AllocComicCoverPayload, ComicInfoObj, CreateComicPayload,
-    MarkComicCoverUploadedBody, UpdateComicInfoBody,
+    MarkComicCoverUploadedBody, PutComicTagsBody, UpdateComicInfoBody,
 };
 use crate::api::http::object::comic_archive::ArchiveComicPayload;
 use crate::api::http::object::comic_list::ListComicInfosPayload;
@@ -47,7 +47,9 @@ use crate::api::http::object::issue_edit::{
     CreatedIssueIdPayload, SavePageIssuesPayload,
 };
 use crate::api::http::object::member::{
-    CreateMemberPayload, JoinTeamBody, MemberInfoObj, UpdateMemberRolesBody,
+    CreateMemberPayload, JoinTeamBody, MemberInfoObj,
+    MemberParticipationInfoObj, MemberParticipationRoleInfoObj,
+    PutMemberTagsBody, UpdateMemberRolesBody,
 };
 use crate::api::http::object::member_invitation::{
     CreateMemberInvitationPayload, MemberInvitationInfoObj,
@@ -102,7 +104,7 @@ use crate::value::assignment::AssignmentInclOpt;
 use crate::value::chapter::ChapterInclOpt;
 use crate::value::comic::{ComicInclOpt, ComicStatus, ComicWithOpt};
 use crate::value::comment::CommentInclOpt;
-use crate::value::member::MemberInclOpt;
+use crate::value::member::{MemberInclOpt, MemberWorkingState};
 use crate::value::member_invitation::MemberInvitationInclOpt;
 use crate::value::role::RoleField;
 use crate::value::unit::UnitTextPart;
@@ -145,6 +147,8 @@ use crate::value::unit::UnitTextPart;
         handler::comic::archive,
         handler::comic::export_archives,
         handler::comic::delete,
+        handler::comic::put_tags,
+        handler::comic::delete_tags,
         handler::chapter::create,
         handler::chapter::list_infos,
         handler::chapter::get_pinned,
@@ -215,10 +219,14 @@ use crate::value::unit::UnitTextPart;
         handler::term::update_info,
         handler::term::delete,
         handler::member::create,
+        handler::member::get_info,
         handler::member::list_infos,
+        handler::member::list_participations,
         handler::member::list_my_infos,
         handler::member::update_roles,
         handler::member::delete,
+        handler::member::put_tags,
+        handler::member::delete_tags,
         handler::member::join,
         handler::member_invitation::create,
         handler::member_invitation::list_infos,
@@ -254,6 +262,7 @@ use crate::value::unit::UnitTextPart;
         ListComicInfosPayload,
         CreateComicPayload,
         UpdateComicInfoBody,
+        PutComicTagsBody,
         AllocComicCoverPayload,
         MarkComicCoverUploadedBody,
         ArchiveComicPayload,
@@ -321,9 +330,12 @@ use crate::value::unit::UnitTextPart;
         CreateTermPayload,
         UpdateTermInfoBody,
         MemberInfoObj,
+        MemberParticipationInfoObj,
+        MemberParticipationRoleInfoObj,
         CreateMemberPayload,
         JoinTeamBody,
         UpdateMemberRolesBody,
+        PutMemberTagsBody,
         MemberInvitationInfoObj,
         CreateMemberInvitationPayload,
         UpdateMemberInvitationRolesBody,
@@ -331,6 +343,7 @@ use crate::value::unit::UnitTextPart;
         ComicWithOpt,
         ChapterInclOpt,
         MemberInclOpt,
+        MemberWorkingState,
         MemberInvitationInclOpt,
         AssignmentInclOpt,
         AnnouncementInclOpt,

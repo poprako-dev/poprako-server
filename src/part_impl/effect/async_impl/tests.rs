@@ -117,6 +117,7 @@ fn comic_info() -> ComicInfo {
         workset: None,
         team: None,
         creator: None,
+        tags: None,
         last_active_at: time,
         archived_at: None,
         created_at: time,

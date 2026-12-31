@@ -126,3 +126,10 @@ impl TryFrom<ListComicInfosInstr> for ComicListSpec {
         })
     }
 }
+
+/// Replace all tags on one comic.
+#[derive(Default)]
+pub struct PutComicTagsInstr {
+    /// Ordered, unique replacement tags. An empty collection clears the stored row.
+    pub tags: Vec<String>,
+}

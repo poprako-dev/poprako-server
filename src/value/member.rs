@@ -1,5 +1,5 @@
 //! Value types for member aggregates.
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "swagger")]
 use utoipa::ToSchema;
@@ -19,6 +19,12 @@ pub enum MemberInclOpt {
 
     /// Embed the member's team (`team`).
     Team,
+
+    /// Include the member's work status within this membership's team.
+    WorkingState,
+
+    /// Include the ordered tags.
+    Tags,
 }
 
 impl InclOpt for MemberInclOpt {
@@ -30,6 +36,22 @@ impl InclOpt for MemberInclOpt {
             Self::User => &[Self::User],
 
             Self::Team => &[Self::Team],
+
+            Self::Tags => &[Self::Tags],
+
+            Self::WorkingState => &[Self::WorkingState],
         }
     }
+}
+
+/// Whether a team member has unfinished assigned work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "swagger", derive(ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum MemberWorkingState {
+    /// All current assignments in the team are finished, or there are none.
+    Idle,
+
+    /// At least one current assignment in the team has an unfinished role.
+    Busy,
 }

@@ -65,6 +65,7 @@ impl TryFrom<ComicInfoRecord> for ComicInfo {
             workset: None,
             team: None,
             creator: None,
+            tags: None,
             last_active_at: v.f_last_active_at,
             archived_at: v.f_archived_at,
             created_at: v.f_created_at,

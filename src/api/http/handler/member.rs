@@ -1,4 +1,4 @@
-//! Member handlers: create, join, list, role update, and deletion.
+//! Member handlers for membership, workload, and role changes.
 #[cfg(test)]
 // Member handler tests validate request parameter shape and response mapping.
 mod tests;
@@ -14,18 +14,116 @@ use crate::api::http::handler::util::ensure_path_matches_body_id;
 use crate::api::http::result::HttpBody;
 
 use crate::api::http::object::member::{
-    CreateMemberBody, CreateMemberPayload, JoinTeamBody, ListMemberInfosQuery,
-    MemberInfoObj, MemberMeListQuery, UpdateMemberRolesBody,
+    CreateMemberBody, CreateMemberPayload, GetMemberInfoQuery, JoinTeamBody,
+    ListMemberInfosQuery, ListMemberParticipationsQuery, MemberInfoObj,
+    MemberMeListQuery, MemberParticipationInfoObj, PutMemberTagsBody,
+    UpdateMemberRolesBody,
 };
 use crate::api::http::result::{
     Accept as _, AcceptInto as _, HttpNoContent, HttpResult, no_content,
 };
 use crate::api::http::state::AppHarn;
+use crate::data::instr::member::{
+    GetMemberInfoInstr, ListMemberParticipationsInstr, PutMemberTagsInstr,
+};
 use crate::model::shared::user::UserToken;
 use crate::part::nucl::{ReptRead, Serial};
 use crate::part_impl::repo::RdbRepo;
 use crate::shared::RdbContext;
 use crate::usecase::member as member_usecase;
+use crate::usecase::member::tags as member_tags_usecase;
+
+/// `GET /api/v1/members/{member_id}` — fetch one team membership.
+#[cfg_attr(feature = "swagger", utoipa::path(
+    get,
+    path = "/api/v1/members/{member_id}",
+    tag = "members",
+    params(
+        ("member_id" = String, Path, description = "Member ID"),
+        GetMemberInfoQuery,
+    ),
+    responses(
+        (
+            status = 200,
+            description = "Member detail",
+            body = HttpBody<MemberInfoObj>,
+        ),
+        (status = 403, description = "No permission to view this team member"),
+        (status = 400, description = "Invalid query parameters"),
+        (status = 422, description = "Member not found"),
+    ),
+))]
+#[instrument(level = "info", skip_all)]
+pub async fn get_info(
+    State(harn): State<AppHarn>,
+    Path(member_id): Path<String>,
+    Extension(user_token): Extension<UserToken>,
+    Query(query): Query<GetMemberInfoQuery>,
+) -> HttpResult<MemberInfoObj> {
+    //
+    // Build an owned use-case instruction from transport input.
+    let instr = GetMemberInfoInstr {
+        member_id,
+        incl: query.incl,
+    };
+
+    let member_info = member_usecase::get_info::<
+        RdbContext<ReptRead>,
+        RdbRepo,
+        _,
+    >((harn.repo(), harn.obj_dept()), user_token, instr)
+    .await?;
+
+    Ok(member_info.accept_into(StatusCode::OK))
+}
+
+/// `GET /api/v1/members/{member_id}/participations` — list team work.
+#[cfg_attr(feature = "swagger", utoipa::path(
+    get,
+    path = "/api/v1/members/{member_id}/participations",
+    tag = "members",
+    params(
+        ("member_id" = String, Path, description = "Member ID"),
+        ListMemberParticipationsQuery,
+    ),
+    responses(
+        (
+            status = 200,
+            description = "Current member assignments",
+            body = HttpBody<Vec<MemberParticipationInfoObj>>,
+        ),
+        (status = 403, description = "No permission to view this team member"),
+        (status = 400, description = "Invalid query parameters"),
+        (status = 422, description = "Member not found"),
+    ),
+))]
+#[instrument(level = "info", skip_all)]
+pub async fn list_participations(
+    State(harn): State<AppHarn>,
+    Path(member_id): Path<String>,
+    Extension(user_token): Extension<UserToken>,
+    Query(query): Query<ListMemberParticipationsQuery>,
+) -> HttpResult<Vec<MemberParticipationInfoObj>> {
+    //
+    // Build an owned use-case instruction from transport input.
+    let instr = ListMemberParticipationsInstr {
+        member_id,
+        unfinished_only: query.unfinished_only,
+        offset: query.offset,
+        limit: query.limit,
+    };
+
+    let records = member_usecase::list_participations::<
+        RdbContext<ReptRead>,
+        RdbRepo,
+    >(harn.repo(), user_token, instr)
+    .await?
+    .into_iter()
+    .map(Into::into)
+    .collect::<Vec<_>>();
+
+    Ok(records.accept(StatusCode::OK))
+}
 
 /// `POST /api/v1/members` — create a member under a team.
 #[cfg_attr(feature = "swagger", utoipa::path(
@@ -66,7 +164,8 @@ pub async fn create(
     required. In `owner_id` mode, `role`, `qid`, and `fuzzy_nickname` must be \
     omitted. In `team_id` mode, `fuzzy_nickname`, `qid`, and `role` are \
     optional and combine with AND; `qid` matches exactly after trimming. \
-    `incl` embeds related rows. Examples: \
+    `incl=working_state` adds team workload. In owner mode it is available \
+    for the caller's own memberships. Examples: \
     `/api/v1/members?team_id=t_1&fuzzy_nickname=al&role=1&incl=user`, \
     `/api/v1/members?team_id=t_1&qid=123456789`, \
     `/api/v1/members?owner_id=u_1&incl=team`.",
@@ -76,7 +175,8 @@ pub async fn create(
         listed", body = HttpBody<Vec<MemberInfoObj>>),
         (status = 422, description = "Exactly one of owner_id or team_id is \
         required, or owner_id combined with role/qid/fuzzy_nickname"),
-        (status = 403, description = "No perm to list members in this team"),
+        (status = 403, description = "Team membership or workload access \
+        required"),
     ),
 ))]
 #[instrument(level = "info", skip_all)]
@@ -243,4 +343,68 @@ pub async fn join(
         .await?
         .accept_into(StatusCode::CREATED),
     )
+}
+
+/// Replace the member's tags. Membership owner only.
+#[cfg_attr(feature = "swagger", utoipa::path(
+    put,
+    path = "/api/v1/members/{member_id}/tags",
+    tag = "members",
+    params(("member_id" = String, Path, description = "Member ID")),
+    request_body = PutMemberTagsBody,
+    responses(
+        (status = 204, description = "Tags replaced"),
+        (status = 403, description = "Membership owner required"),
+        (status = 409, description = "Transaction conflict"),
+        (status = 422, description = "Member not found or duplicate tags"),
+    ),
+))]
+#[instrument(level = "info", skip_all)]
+pub async fn put_tags(
+    State(harn): State<AppHarn>,
+    Path(member_id): Path<String>,
+    Extension(user_token): Extension<UserToken>,
+    Json(body): Json<PutMemberTagsBody>,
+) -> HttpNoContent {
+    //
+    member_tags_usecase::set_tags::<_, RdbContext<ReptRead>, RdbRepo>(
+        (harn.nucl().rept_read(), harn.repo()),
+        user_token,
+        member_id,
+        body.into(),
+    )
+    .await?;
+
+    Ok(no_content())
+}
+
+/// Clear the member's tags. Membership owner only.
+#[cfg_attr(feature = "swagger", utoipa::path(
+    delete,
+    path = "/api/v1/members/{member_id}/tags",
+    tag = "members",
+    params(("member_id" = String, Path, description = "Member ID")),
+    responses(
+        (status = 204, description = "Tags cleared"),
+        (status = 403, description = "Membership owner required"),
+        (status = 409, description = "Transaction conflict"),
+        (status = 422, description = "Member not found"),
+    ),
+))]
+#[instrument(level = "info", skip_all)]
+pub async fn delete_tags(
+    State(harn): State<AppHarn>,
+    Path(member_id): Path<String>,
+    Extension(user_token): Extension<UserToken>,
+) -> HttpNoContent {
+    //
+    member_tags_usecase::set_tags::<_, RdbContext<ReptRead>, RdbRepo>(
+        (harn.nucl().rept_read(), harn.repo()),
+        user_token,
+        member_id,
+        PutMemberTagsInstr::default(),
+    )
+    .await?;
+
+    Ok(no_content())
 }

@@ -75,3 +75,21 @@ pub struct TouchComicLastActive<'a> {
     /// The comic ID.
     pub id: &'a str,
 }
+
+/// Replace the complete ordered tag array for one comic.
+#[derive(Oper)]
+#[oper(output = ())]
+pub struct UpsertComicTags<'a> {
+    /// Owning comic ID.
+    pub id: &'a str,
+    /// Non-empty replacement array.
+    pub tags: &'a [String],
+}
+
+/// Clear the tags of one comic, including an already empty collection.
+#[derive(Oper)]
+#[oper(output = ())]
+pub struct DeleteComicTags<'a> {
+    /// Owning comic ID.
+    pub id: &'a str,
+}

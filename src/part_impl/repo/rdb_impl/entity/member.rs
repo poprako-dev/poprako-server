@@ -270,6 +270,8 @@ impl From<MemberInfoRecord> for MemberInfo {
             team_id: v.f_team_id,
             user: None,
             team: None,
+            working_state: None,
+            tags: None,
             roles,
         }
     }

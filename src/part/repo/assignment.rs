@@ -3,7 +3,7 @@ use poprako_orchestra::drive;
 
 use crate::part::repo::oper::assignment::{
     CreateAssignment, DeleteAssignments, FindAssignmentInfo, GetAssignmentInfo,
-    ListAssignmentInfos, ListAssignmentInfosExcluded, UpdateAssignmentRoles,
+    ListAssignmentInfos, UpdateAssignmentRoles,
 };
 use crate::result::BaseError;
 
@@ -22,7 +22,6 @@ use crate::result::BaseError;
     step(
         for<'a, 'b> FindAssignmentInfo<'a, 'b>,
         for<'a, 'b> ListAssignmentInfos<'a, 'b>,
-        for<'a> ListAssignmentInfosExcluded<'a>,
         for<'a> CreateAssignment<'a>,
         for<'a> UpdateAssignmentRoles<'a>,
         for<'a> DeleteAssignments<'a>,

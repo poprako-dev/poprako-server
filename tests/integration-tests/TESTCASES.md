@@ -82,11 +82,20 @@ block. Every current module exports `IMPLEMENTED = true`.
 
 ## Chapter administration and assignment role removal
 
-- E1.4c: an assignee can leave one worker role while preserving the assignment and remaining roles.
+- E1.4c verifies that leaving a role updates participation and exiting the last assignment returns the member to idle.
 - E1.4d: a team admin can join review, then leave review while preserving the same assignment and original worker roles;
   chapter roles never contain ADMIN.
 - E1.4e: an ordinary assignee cannot add ADMIN through a self-update (422/code 2).
 - E1.4g: assignment listing rejects ADMIN filters (422/code 2).
+- E1.workload: member list and detail agree on busy status, idle members are distinguishable, and the unfinished
+  participation list identifies the assigned comic, chapter, role, and timestamp. Detail omits workload by default.
+- E2 and E3 verify that accepting an assignment invitation makes the member busy and that an administrator removing the
+  member's last assignment returns the member to idle.
+- I1.tags: membership owners and comic team administrators replace ordered, unique string tags.
+  Nonadjacent exact duplicates return 422 without changing the stored tags. Case differences are preserved.
+  Verify optional detail, membership and workset list reads, empty PUT, explicit and repeated DELETE, and permission failures for other users.
+- I1.4: outsiders cannot fetch another team's member detail or participation and cannot request workload by another
+  user's owner ID.
 - G1.admin: a new chapter without presets has no assignments; team admin can advance and revert without a worker role
   holder.
 - F1.notes: translator/proofreader shared editing of `typography_note` and `translation_note`; optional and three-state patch fields; note-only translation counts and stage start; independent author metadata; note clearing, hidden/restored Units, and typed save replay. LP trailing `###...###` annotations preserve internal blank lines, roundtrip without body contamination, and omit translation notes; native JSON preserves both fields and accepts legacy documents.

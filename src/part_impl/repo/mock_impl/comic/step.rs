@@ -4,8 +4,9 @@ use tracing::instrument;
 use crate::model::read::proj::comic::ComicInfo;
 use crate::part::nucl::ReptRead;
 use crate::part::repo::oper::comic::{
-    AllocComicChapterIndex, CreateComic, GetComicInfo, GetComicInfoExcluded,
-    ListComicInfos, TouchComicLastActive, UpdateComicChapterCount,
+    AllocComicChapterIndex, CreateComic, DeleteComicTags, GetComicInfo,
+    GetComicInfoExcluded, ListComicInfos, TouchComicLastActive,
+    UpdateComicChapterCount, UpsertComicTags,
 };
 use crate::part_impl::repo::mock_impl::comic::{
     get_comic_info, list_comic_infos,
@@ -52,6 +53,7 @@ impl<'a> Step<CreateComic<'a>, MockContext> for Mock {
             workset: None,
             team: None,
             creator: None,
+            tags: None,
             last_active_at: time,
             archived_at: None,
             created_at: time,
@@ -221,6 +223,47 @@ impl<'a> Step<TouchComicLastActive<'a>, MockContext> for Mock {
         comic.last_active_at = now();
 
         comic.updated_at = now();
+
+        accept!(())
+    }
+}
+
+impl Step<UpsertComicTags<'_>, MockContext> for Mock {
+    // Tag changes share the permission check's transaction.
+    type Level = ReptRead;
+
+    // Adapter failures use the server error type.
+    type Error = BaseError;
+
+    #[instrument(level = "info", skip_all)]
+    async fn step(
+        &self,
+        context: &mut MockContext,
+        oper: &UpsertComicTags<'_>,
+    ) -> Result<(), Self::Error> {
+        context
+            .state
+            .comic_tags
+            .insert(oper.id.to_owned(), oper.tags.to_vec());
+
+        accept!(())
+    }
+}
+
+impl Step<DeleteComicTags<'_>, MockContext> for Mock {
+    // Tag changes share the permission check's transaction.
+    type Level = ReptRead;
+
+    // Adapter failures use the server error type.
+    type Error = BaseError;
+
+    #[instrument(level = "info", skip_all)]
+    async fn step(
+        &self,
+        context: &mut MockContext,
+        oper: &DeleteComicTags<'_>,
+    ) -> Result<(), Self::Error> {
+        context.state.comic_tags.remove(oper.id);
 
         accept!(())
     }

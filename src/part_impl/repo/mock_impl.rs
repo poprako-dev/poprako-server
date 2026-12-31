@@ -128,12 +128,16 @@ pub struct MockState {
     pub teams: Vec<TeamInfo>,
     /// Mock storage for team membership records.
     pub members: Vec<MemberInfo>,
+    /// Ordered tags by member ID.
+    pub member_tags: HashMap<String, Vec<String>>,
     /// Mock storage for pending member invitation records.
     pub member_invitations: Vec<MemberInvitationInfo>,
     /// Mock storage for workset records.
     pub worksets: Vec<WorksetInfo>,
     /// Mock storage for comic records.
     pub comics: Vec<ComicInfo>,
+    /// Ordered tags by comic ID.
+    pub comic_tags: HashMap<String, Vec<String>>,
     /// Mock storage for termbase records.
     pub termbases: Vec<TermbaseInfo>,
     /// Mock storage for terminology entry records.

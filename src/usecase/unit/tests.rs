@@ -532,6 +532,7 @@ fn comic() -> ComicInfo {
         workset: None,
         team: None,
         creator: None,
+        tags: None,
         last_active_at: current_time,
         archived_at: None,
         created_at: current_time,

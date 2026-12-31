@@ -306,6 +306,25 @@ where
 
         chapter_complex::ensure_chapter_writable(&chapter_info)?;
 
+        let current_assignment_info = FindAssignmentInfo::ChapterUser {
+            chapter_id: &chapter_info.id,
+            user_id: &assignment_info.user_id,
+        }
+        .step_on(repo, context)
+        .await?;
+
+        let Some(current_assignment_info) =
+            current_assignment_info.filter(|info| info.id == id)
+        else {
+            //
+            return Err(expected_error! {
+                ExpectedVariant::Args,
+                message: trl("error-assignment-not-found");
+                assignment_id = %id,
+                "assignment no longer exists",
+            });
+        };
+
         DeleteAssignments::Id { id: &id }
             .step_on(repo, context)
             .await?;
@@ -314,8 +333,8 @@ where
             &chapter_info.id,
             Some(&token.user_id),
             ChapterWorkflowRecordPayload::AssignmentDeleted {
-                subject_user_id: assignment_info.user_id,
-                previous_roles: assignment_info.roles,
+                subject_user_id: current_assignment_info.user_id,
+                previous_roles: current_assignment_info.roles,
             },
         );
 
