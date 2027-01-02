@@ -12,6 +12,8 @@ use std::collections::{HashMap, HashSet};
 use serde::Serialize;
 use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time};
 
+use poprako_util::container::bounded_string::BoundedString;
+use poprako_util::container::bounded_vector::BoundedVector;
 use poprako_util::i18n::{trl, trl_kv};
 
 use crate::result::{BaseRest, ExpectedVariant};
@@ -232,7 +234,7 @@ pub struct ArchivedUnitPayload<'a> {
 /// One validated UTC calendar-month range.
 pub struct ComicArchiveMonth {
     /// Human-readable label in "YYYY-MM" format for this month slot.
-    pub label: String,
+    pub label: BoundedString<7>,
 
     /// UTC timestamp at midnight on the first day of this month.
     pub start: OffsetDateTime,
@@ -249,7 +251,13 @@ impl ComicArchiveMonth {
         _now: OffsetDateTime,
     ) -> BaseRest<Vec<Self>> {
         //
-        if labels.is_empty() || labels.len() > MAX_EXPORT_MONTHS {
+        let label_count = labels.len();
+
+        let Some(labels) =
+            BoundedVector::<_, MAX_EXPORT_MONTHS>::try_from(labels)
+                .ok()
+                .filter(|items| !items.is_empty())
+        else {
             //
             let args = HashMap::from([
                 ("min_count".into(), 1_usize.into()),
@@ -262,10 +270,10 @@ impl ComicArchiveMonth {
             return Err(expected_error! {
                 ExpectedVariant::Args,
                 message: error_message;
-                label_count = labels.len(),
+                label_count,
                 "invalid comic archive month count",
             });
-        }
+        };
 
         let mut unique_labels = HashSet::with_capacity(labels.len());
 
@@ -286,6 +294,14 @@ impl ComicArchiveMonth {
 
         for label in labels {
             //
+            let label = BoundedString::try_from(label).map_err(|_| {
+                //
+                expected_error! {
+                    ExpectedVariant::Args,
+                    message: trl("error-invalid-comic-archive-month");
+                    "invalid archive label length",
+                }
+            })?;
 
             let (year, month) = parse_label(&label)?;
 
@@ -298,7 +314,7 @@ impl ComicArchiveMonth {
     }
 
     // Construct a month slot from validated label, year, and month components.
-    fn new(label: String, year: i32, month: u8) -> BaseRest<Self> {
+    fn new(label: BoundedString<7>, year: i32, month: u8) -> BaseRest<Self> {
         //
         let month = Month::try_from(month).map_err(|_| {
             //

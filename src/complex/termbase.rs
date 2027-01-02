@@ -89,6 +89,7 @@ mod tests;
 
 use std::collections::{HashMap, HashSet};
 
+use poprako_util::container::bounded_vector::BoundedVector;
 use poprako_util::i18n::{trl, trl_kv};
 
 use crate::complex::term as term_complex;
@@ -105,6 +106,7 @@ use crate::shape::write::term::{
 };
 use crate::util::next_business_id;
 use crate::value::business_id::BusinessIdKind;
+use crate::value::content_limit;
 use crate::value::termbase::TERMBASE_TERM_LIMIT;
 
 /// Build a validated terminology-base entry.
@@ -132,6 +134,11 @@ pub fn build_entry(
         }
     }
 
+    content_limit::ensure_text_bounded([
+        Some(name.as_str()),
+        description.as_deref(),
+    ])?;
+
     normalize_name(&name)?;
 
     accept!(TermbaseEntry {
@@ -145,17 +152,18 @@ pub fn build_entry(
 }
 
 /// Validate a portable batch while preserving its owned text buffers.
-pub fn validate_terms(input: Vec<TermImport>) -> BaseRest<Vec<TermImport>> {
+pub fn validate_terms(imports: Vec<TermImport>) -> BaseRest<Vec<TermImport>> {
     //
-    if input.len() > TERMBASE_TERM_LIMIT {
-        return Err(term_limit_error(0, input.len()));
-    }
+    let count = imports.len();
 
-    let mut seen_sources = HashSet::with_capacity(input.len());
+    let imports = BoundedVector::<_, TERMBASE_TERM_LIMIT>::try_from(imports)
+        .map_err(|_| term_limit_error(0, count))?;
 
-    let mut terms = Vec::with_capacity(input.len());
+    let mut seen_sources = HashSet::with_capacity(imports.len());
 
-    for term_import in input {
+    let mut terms = Vec::with_capacity(imports.len());
+
+    for term_import in imports {
         //
         let term_import = term_complex::build_import(
             term_import.source,
@@ -184,6 +192,11 @@ pub fn validate_import(
     termbase_import: TermbaseImport,
 ) -> BaseRest<TermbaseImport> {
     //
+    content_limit::ensure_text_bounded([
+        Some(termbase_import.name.as_str()),
+        termbase_import.description.as_deref(),
+    ])?;
+
     normalize_name(&termbase_import.name)?;
 
     let terms = validate_terms(termbase_import.terms)?;
@@ -290,7 +303,7 @@ pub fn build_term_upsert_plan<'a>(
                 let targets = merge_targets(
                     &existing_term_info.targets,
                     imported_term.trimmed_targets(),
-                );
+                )?;
 
                 updates.push(TermReplShape {
                     id: &existing_term_info.id,
@@ -323,6 +336,11 @@ pub fn build_update(
     description: Option<String>,
 ) -> BaseRest<TermbaseRepl> {
     //
+    content_limit::ensure_text_bounded([
+        Some(name.as_str()),
+        description.as_deref(),
+    ])?;
+
     normalize_name(&name)?;
 
     accept!(TermbaseRepl {
@@ -368,7 +386,7 @@ pub fn build_term_append_plan<'a>(
         };
 
         let comment =
-            merge_append_comment(existing.comment.as_deref(), update.comment);
+            merge_append_comment(existing.comment.as_deref(), update.comment)?;
 
         if update.targets == existing.targets && comment == existing.comment {
             continue;
@@ -434,15 +452,18 @@ fn normalized_key(value: &str) -> String {
 fn merge_targets<'a, I>(
     existing_targets: &'a [String],
     imported_targets: I,
-) -> Vec<&'a str>
+) -> BaseRest<Vec<&'a str>>
 where
     I: Iterator<Item = &'a str>,
 {
     //
-    let mut targets = existing_targets
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>();
+    let mut targets =
+        BoundedVector::<_, { content_limit::TERM_TARGET_COUNT }>::try_from_iter(
+            existing_targets.iter().map(String::as_str),
+        )
+        .map_err(|_| content_limit::exceeded("error-target-limit"))?;
+
+    content_limit::ensure_text_bounded(targets.iter().copied().map(Some))?;
 
     let mut seen_targets = existing_targets
         .iter()
@@ -452,20 +473,25 @@ where
     for target in imported_targets {
         //
         if seen_targets.insert(normalized_key(target)) {
-            targets.push(target);
+            //
+            targets
+                .try_push(target)
+                .map_err(|_| content_limit::exceeded("error-target-limit"))?;
         }
     }
 
-    targets
+    accept!(targets.into_vec())
 }
 
 // Compare comments as whole blocks, preserving absent, equal, and multiline text.
 fn merge_append_comment(
     existing: Option<&str>,
     incoming: Option<&str>,
-) -> Option<String> {
+) -> BaseRest<Option<String>> {
     //
-    match (existing, incoming) {
+    content_limit::ensure_text_bounded([existing, incoming])?;
+
+    let merged = match (existing, incoming) {
         //
         (existing, None) => existing.map(str::to_owned),
 
@@ -476,7 +502,14 @@ fn merge_append_comment(
         }
 
         (Some(existing), Some(incoming)) => {
+            //
+            if existing.len() + 1 + incoming.len() > content_limit::TEXT_BYTES {
+                return Err(content_limit::exceeded("error-text-limit"));
+            }
+
             Some([existing, incoming].join("\n"))
         }
-    }
+    };
+
+    accept!(merged)
 }

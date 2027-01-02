@@ -21,6 +21,7 @@ use crate::part::repo::oper::issue_edit::{
 };
 use crate::result::{BaseError, BaseRest};
 use crate::usecase::issue_edit::{access, document};
+use crate::value::content_limit::ensure_text_bounded;
 
 /// Renames all current references in one transaction without advancing workflow.
 #[instrument(level = "info",
@@ -48,6 +49,8 @@ where
         + Sync,
     O: ObjDeptView<PageArtworkImage, C> + Send + Sync,
 {
+    ensure_text_bounded([Some(instr.from.as_str()), Some(instr.to.as_str())])?;
+
     let output = nucl
         .coord(async move |context| {
             //

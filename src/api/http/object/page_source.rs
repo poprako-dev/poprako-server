@@ -4,8 +4,9 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "swagger")]
 use utoipa::ToSchema;
 
+use crate::api::http::object::decoded_batch::DecodedBatch;
 use crate::api::http::object::upload::ImageUploadSlotObj;
-use crate::api::http::result::Wire;
+use crate::api::http::result::{HttpError, Wire};
 use crate::data::instr::page_source::{
     AllocChapterPageSourcesInstr, AllocPageSourceImageInstr,
     ListPageSourceInfosInstr, ListPageSourceUnitDiffStatsInstr,
@@ -18,6 +19,7 @@ use crate::data::val::page_source::{
 };
 use crate::data::view::page_source::PageSourceInfoView;
 use crate::value::image::{ImageExt, ImageHash};
+use crate::value::page_source::MAX_CHAPTER_PAGE_SOURCE_COUNT;
 
 /// Input parameters for reserving all page images of a chapter.
 #[derive(Debug, Deserialize)]
@@ -27,20 +29,30 @@ pub struct AllocChapterPageSourcesBody {
     /// Target chapter identifier.
     pub chapter_id: String,
     /// source page images to allocate for the chapter.
-    pub pages: Vec<PageSourceImageBody>,
+    #[cfg_attr(
+        feature = "swagger",
+        schema(value_type = Vec<PageSourceImageBody>)
+    )]
+    pub pages: DecodedBatch<PageSourceImageBody, MAX_CHAPTER_PAGE_SOURCE_COUNT>,
 }
 
-impl From<AllocChapterPageSourcesBody> for AllocChapterPageSourcesInstr {
+impl TryFrom<AllocChapterPageSourcesBody> for AllocChapterPageSourcesInstr {
+    // An invalid batch becomes an HTTP argument error.
+    type Error = HttpError;
+
     // Converts the value between the use-case and wire shapes.
-    fn from(value: AllocChapterPageSourcesBody) -> Self {
-        Self {
+    fn try_from(
+        value: AllocChapterPageSourcesBody,
+    ) -> Result<Self, Self::Error> {
+        //
+        Ok(Self {
             chapter_id: value.chapter_id,
             pages: value
                 .pages
-                .into_iter()
+                .into_items("error-invalid-page-count")?
                 .map(std::convert::Into::into)
                 .collect(),
-        }
+        })
     }
 }
 

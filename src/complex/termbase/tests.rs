@@ -256,7 +256,7 @@ fn append_comments_compare_complete_blocks() {
         ),
     ] {
         assert_eq!(
-            merge_append_comment(existing, incoming).as_deref(),
+            merge_append_comment(existing, incoming).unwrap().as_deref(),
             expected
         );
     }
@@ -293,4 +293,28 @@ fn append_plan_preserves_unicode_spelling_and_accepts_full_base_updates() {
     assert_eq!(update.source, "ÄPFEL-0");
 
     assert_eq!(update.targets, ["ÄLT", "Second", "New"]);
+}
+
+#[test]
+fn merge_limits_apply_after_deduplication_and_include_the_separator() {
+    let targets = (0..16).map(|index| index.to_string()).collect::<Vec<_>>();
+
+    assert_eq!(
+        merge_targets(&targets, std::iter::once("1")).unwrap().len(),
+        16
+    );
+
+    assert!(merge_targets(&targets, std::iter::once("new")).is_err());
+
+    let block = "字".repeat(1364);
+
+    assert_eq!(
+        merge_append_comment(Some(&block), Some("abc"))
+            .unwrap()
+            .unwrap()
+            .len(),
+        4096
+    );
+
+    assert!(merge_append_comment(Some(&block), Some("abcd")).is_err());
 }

@@ -4,12 +4,14 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "swagger")]
 use utoipa::ToSchema;
 
-use crate::api::http::result::Wire;
+use crate::api::http::object::decoded_batch::DecodedBatch;
+use crate::api::http::result::{HttpError, Wire};
 use crate::data::instr::issue::{
     ImportChapterIssuesInstr, IssueInstr, IssueRectInstr, PageIssuesInstr,
 };
 use crate::data::val::issue::ImportChapterIssuesVal;
 use crate::data::view::issue::{IssueInfoView, IssueRectView};
+use crate::value::content_limit::PAGE_ISSUE_COUNT;
 
 /// A finite rectangle contained within the normalized whole composite.
 #[derive(Deserialize)]
@@ -42,12 +44,12 @@ impl From<IssueRectBody> for IssueRectInstr {
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "swagger", derive(ToSchema))]
 pub struct IssueBody {
-    /// Open category, required to contain non-whitespace text.
+    /// Open category, required to contain non-whitespace text. Maximum 4096 UTF-8 bytes.
     pub variant: String,
     /// Optional normalized whole-page rectangle.
     pub rect: Option<IssueRectBody>,
 
-    /// Original text, preserved verbatim including empty strings and newlines.
+    /// Original text, preserved verbatim including empty strings and newlines. Maximum 4096 UTF-8 bytes.
     pub note: String,
 }
 
@@ -69,20 +71,28 @@ pub struct PageIssuesBody {
     /// Stable composite page ID within the target Chapter.
     pub page_artwork_id: String,
     /// Array order determines the zero-based issue index.
-    pub issues: Vec<IssueBody>,
+    #[cfg_attr(
+        feature = "swagger",
+        schema(value_type = Vec<IssueBody>, max_items = 100)
+    )]
+    pub issues: DecodedBatch<IssueBody, PAGE_ISSUE_COUNT>,
 }
 
-impl From<PageIssuesBody> for PageIssuesInstr {
+impl TryFrom<PageIssuesBody> for PageIssuesInstr {
+    // An invalid batch becomes an HTTP argument error.
+    type Error = HttpError;
+
     // Converts the value between the use-case and wire shapes.
-    fn from(value: PageIssuesBody) -> Self {
-        Self {
+    fn try_from(value: PageIssuesBody) -> Result<Self, Self::Error> {
+        //
+        Ok(Self {
             page_artwork_id: value.page_artwork_id,
             issues: value
                 .issues
-                .into_iter()
+                .into_items("error-page-issue-limit")?
                 .map(std::convert::Into::into)
                 .collect(),
-        }
+        })
     }
 }
 
@@ -94,16 +104,20 @@ pub struct ImportChapterIssuesBody {
     pub pages: Vec<PageIssuesBody>,
 }
 
-impl From<ImportChapterIssuesBody> for ImportChapterIssuesInstr {
+impl TryFrom<ImportChapterIssuesBody> for ImportChapterIssuesInstr {
+    // An invalid batch becomes an HTTP argument error.
+    type Error = HttpError;
+
     // Converts the value between the use-case and wire shapes.
-    fn from(value: ImportChapterIssuesBody) -> Self {
-        Self {
+    fn try_from(value: ImportChapterIssuesBody) -> Result<Self, Self::Error> {
+        //
+        Ok(Self {
             pages: value
                 .pages
                 .into_iter()
-                .map(std::convert::Into::into)
-                .collect(),
-        }
+                .map(PageIssuesInstr::try_from)
+                .collect::<Result<_, _>>()?,
+        })
     }
 }
 

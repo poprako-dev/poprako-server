@@ -7,9 +7,10 @@ use utoipa::{IntoParams, ToSchema};
 #[cfg(not(debug_assertions))]
 use veil::Redact;
 
+use crate::api::http::object::decoded_batch::DecodedBatch;
 use crate::api::http::object::team::TeamInfoObj;
 use crate::api::http::object::user::UserInfoObj;
-use crate::api::http::result::Wire;
+use crate::api::http::result::{HttpError, Wire};
 use crate::data::instr::member::{
     CreateMemberInstr, JoinTeamInstr, ListMemberInfosInstr, PutMemberTagsInstr,
     UpdateMemberRolesInstr,
@@ -19,6 +20,7 @@ use crate::data::view::member::{
     MemberInfoView, MemberParticipationInfoView,
     MemberParticipationRoleInfoView,
 };
+use crate::value::content_limit::TAG_COUNT;
 use crate::value::member::{MemberInclOpt, MemberWorkingState};
 use crate::value::pagination::PubListLimit;
 use crate::value::role::{RoleField, RoleMask};
@@ -349,14 +351,23 @@ pub struct MemberMeListQuery {
 #[derive(Deserialize)]
 #[cfg_attr(feature = "swagger", derive(ToSchema))]
 pub struct PutMemberTagsBody {
-    /// Ordered, unique strings. An empty array clears the tags.
-    #[cfg_attr(feature = "swagger", schema(value_type = HashSet<String>))]
-    pub tags: Vec<String>,
+    /// Ordered, unique strings. An empty array clears the tags. Maximum 64 UTF-8 bytes per tag.
+    #[cfg_attr(
+        feature = "swagger",
+        schema(value_type = HashSet<String>, max_items = 16)
+    )]
+    pub tags: DecodedBatch<String, TAG_COUNT>,
 }
 
-impl From<PutMemberTagsBody> for PutMemberTagsInstr {
+impl TryFrom<PutMemberTagsBody> for PutMemberTagsInstr {
+    // An invalid batch becomes an HTTP argument error.
+    type Error = HttpError;
+
     // Convert the wire body into the use-case input.
-    fn from(value: PutMemberTagsBody) -> Self {
-        Self { tags: value.tags }
+    fn try_from(value: PutMemberTagsBody) -> Result<Self, Self::Error> {
+        //
+        Ok(Self {
+            tags: value.tags.into_items("error-tag-limit")?.collect(),
+        })
     }
 }

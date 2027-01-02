@@ -27,6 +27,7 @@ use crate::part::repo::oper::comment::{CreateComment, ListCommentInfos};
 use crate::part::repo::oper::member::FindMemberInfo;
 use crate::result::{BaseRest, ExpectedVariant};
 use crate::usecase::comment::view::comment_info_views;
+use crate::value::content_limit::ensure_text_bounded;
 
 /// Lists comments under a team.
 #[instrument(
@@ -96,6 +97,8 @@ where
     C: Context,
     R: CommentRepo<C> + MemberRepo<C> + Sync,
 {
+    ensure_text_bounded([Some(instr.content.as_str())])?;
+
     let member_info = FindMemberInfo {
         user_id: &token.user_id,
         team_id: &instr.team_id,

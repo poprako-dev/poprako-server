@@ -4,12 +4,14 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "swagger")]
 use utoipa::{IntoParams, ToSchema};
 
-use crate::api::http::result::Wire;
+use crate::api::http::object::decoded_batch::DecodedBatch;
+use crate::api::http::result::{HttpError, Wire};
 use crate::data::instr::term::{
     CreateTermInstr, ListTermInfosInstr, UpdateTermInfoInstr,
 };
 use crate::data::val::term::CreateTermVal;
 use crate::data::view::term::TermInfoView;
+use crate::value::content_limit::TERM_TARGET_COUNT;
 use crate::value::pagination::PubListLimit;
 
 /// Input parameters for creating a terminology entry.
@@ -19,23 +21,31 @@ pub struct CreateTermBody {
     /// Parent terminology base identifier.
     pub termbase_id: String,
 
-    /// Source-language term text.
+    /// Source-language term text. Maximum 4096 UTF-8 bytes.
     pub source: String,
-    /// Target-language translations.
-    pub targets: Vec<String>,
-    /// Optional annotation; absent when no comment is provided.
+    /// Target-language translations. Maximum 4096 UTF-8 bytes per translation.
+    #[cfg_attr(
+        feature = "swagger",
+        schema(value_type = Vec<String>, max_items = 16)
+    )]
+    pub targets: DecodedBatch<String, TERM_TARGET_COUNT>,
+    /// Optional annotation; absent when no comment is provided. Maximum 4096 UTF-8 bytes.
     pub comment: Option<String>,
 }
 
-impl From<CreateTermBody> for CreateTermInstr {
+impl TryFrom<CreateTermBody> for CreateTermInstr {
+    // An invalid batch becomes an HTTP argument error.
+    type Error = HttpError;
+
     // Converts the value between the use-case and wire shapes.
-    fn from(value: CreateTermBody) -> Self {
-        Self {
+    fn try_from(value: CreateTermBody) -> Result<Self, Self::Error> {
+        //
+        Ok(Self {
             termbase_id: value.termbase_id,
             source: value.source,
-            targets: value.targets,
+            targets: value.targets.into_items("error-target-limit")?.collect(),
             comment: value.comment,
-        }
+        })
     }
 }
 
@@ -46,23 +56,31 @@ pub struct UpdateTermInfoBody {
     /// Identifier of the terminology entry to update.
     pub id: String,
 
-    /// Updated source-language term text.
+    /// Updated source-language term text. Maximum 4096 UTF-8 bytes.
     pub source: String,
-    /// Updated target-language translations.
-    pub targets: Vec<String>,
-    /// Optional updated annotation; absent when no comment is provided.
+    /// Updated target-language translations. Maximum 4096 UTF-8 bytes per translation.
+    #[cfg_attr(
+        feature = "swagger",
+        schema(value_type = Vec<String>, max_items = 16)
+    )]
+    pub targets: DecodedBatch<String, TERM_TARGET_COUNT>,
+    /// Optional updated annotation; absent when no comment is provided. Maximum 4096 UTF-8 bytes.
     pub comment: Option<String>,
 }
 
-impl From<UpdateTermInfoBody> for UpdateTermInfoInstr {
+impl TryFrom<UpdateTermInfoBody> for UpdateTermInfoInstr {
+    // An invalid batch becomes an HTTP argument error.
+    type Error = HttpError;
+
     // Converts the value between the use-case and wire shapes.
-    fn from(value: UpdateTermInfoBody) -> Self {
-        Self {
+    fn try_from(value: UpdateTermInfoBody) -> Result<Self, Self::Error> {
+        //
+        Ok(Self {
             id: value.id,
             source: value.source,
-            targets: value.targets,
+            targets: value.targets.into_items("error-target-limit")?.collect(),
             comment: value.comment,
-        }
+        })
     }
 }
 

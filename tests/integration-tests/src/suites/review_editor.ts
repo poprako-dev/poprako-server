@@ -1,7 +1,7 @@
 // IS9–IS11: page CAS, replay and atomic chapter category rename over HTTP.
 import assert from "node:assert/strict";
-import type { ApiClient, SuccessBody } from "../http/apiClient.ts";
-import { expectSuccessData } from "../http/assertions.ts";
+import type { ApiClient, ErrorBody, SuccessBody } from "../http/apiClient.ts";
+import { expectError, expectSuccessData } from "../http/assertions.ts";
 
 type IssuePage = {
     review_key: string;
@@ -18,14 +18,21 @@ export async function verifyReviewEditor(api: ApiClient, chapterId: string, page
     const baseline = expectSuccessData(await api.get<SuccessBody<IssuePage>>(path), 200);
     const batch = crypto.randomUUID();
     const issue = { local_id: crypto.randomUUID(), variant: "editor category", rect: null, note: "" };
-    const input = {
+    const pageEdit = {
         review_key: baseline.review_key,
         revision: baseline.revision,
         image_version: baseline.image_version,
         issues: [issue],
     };
+    for (const issues of [
+        [{ ...issue, note: "a".repeat(4097) }],
+        Array.from({ length: 101 }, () => ({ ...issue, local_id: crypto.randomUUID() })),
+    ]) {
+        expectError(await api.post<ErrorBody>(`${path}/save?save_id=${batch}`, { ...pageEdit, issues }), 422, 2);
+        assert.deepEqual(expectSuccessData(await api.get<SuccessBody<IssuePage>>(path), 200), baseline);
+    }
     const saved = expectSuccessData(
-        await api.post<SuccessBody<SaveResult>>(`${path}/save?save_id=${batch}`, input),
+        await api.post<SuccessBody<SaveResult>>(`${path}/save?save_id=${batch}`, pageEdit),
         200,
     );
     assert.equal(saved.created_issue_ids[0]?.local_id, issue.local_id);
@@ -34,12 +41,12 @@ export async function verifyReviewEditor(api: ApiClient, chapterId: string, page
     assert.notEqual(saved.page.revision, baseline.revision);
     assert.ok(!Object.hasOwn(saved.page.issues[0]!, "layer_name"));
     const replay = expectSuccessData(
-        await api.post<SuccessBody<SaveResult>>(`${path}/save?save_id=${batch}`, input),
+        await api.post<SuccessBody<SaveResult>>(`${path}/save?save_id=${batch}`, pageEdit),
         200,
     );
     assert.equal(replay.page.revision, saved.page.revision);
     assert.deepEqual(replay.created_issue_ids, saved.created_issue_ids);
-    const stale = await api.post(`${path}/save?save_id=${crypto.randomUUID()}`, input);
+    const stale = await api.post(`${path}/save?save_id=${crypto.randomUUID()}`, pageEdit);
     assert.equal(stale.status, 409);
     await verifyRename(api, chapterId, pageId);
 }

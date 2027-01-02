@@ -33,6 +33,7 @@ use crate::part::repo::oper::announcement::{
 use crate::part::repo::oper::member::FindMemberInfo;
 use crate::result::{BaseRest, ExpectedVariant};
 use crate::usecase::announcement::view::announcement_info_views;
+use crate::value::content_limit::ensure_text_bounded;
 
 /// Lists announcements under a team.
 #[instrument(
@@ -103,6 +104,11 @@ where
     C: Context,
     R: AnnouncementRepo<C> + MemberRepo<C> + Sync,
 {
+    ensure_text_bounded([
+        Some(instr.title.as_str()),
+        Some(instr.content.as_str()),
+    ])?;
+
     let member_info = FindMemberInfo {
         user_id: &token.user_id,
         team_id: &instr.team_id,
@@ -156,6 +162,11 @@ where
     C: Context,
     R: AnnouncementRepo<C> + MemberRepo<C> + Sync,
 {
+    ensure_text_bounded([
+        Some(instr.title.as_str()),
+        Some(instr.content.as_str()),
+    ])?;
+
     let announcement_info =
         GetAnnouncementInfo { id: &instr.id }.run_on(repo).await?;
 

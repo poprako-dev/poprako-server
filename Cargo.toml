@@ -36,6 +36,7 @@ anyhow = "1.0.104"
 deadpool = { version = "0.13.1", features = ["rt_tokio_1"] }
 fluent-templates = "0.15.1"
 metrics = "0.24.6"
+serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 time = "0.3.55"
 toml = "1.2.1"
@@ -145,7 +146,7 @@ poprako-obj-dept = { path = "poprako-obj-dept", features = ["rdb_impl"] }
 poprako-rdb-core = { path = "poprako-rdb-core" }
 poprako-orchestra-extra = { version = "0.3.0", features = ["promise"] }
 poprako-prom = { path = "poprako-prom", features = ["rdb_impl"] }
-serde = { version = "1.0.229", features = ["derive"] }
+serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.11.1"
 time = { workspace = true, features = ["serde"] }

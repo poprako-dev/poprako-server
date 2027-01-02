@@ -10,6 +10,7 @@ use crate::model::read::proj::issue_edit::{
 };
 use crate::model::write::issue::IssueEntry;
 use crate::result::{BaseError, BaseRest, ExpectedVariant};
+use crate::value::content_limit;
 
 /// Formats an opaque identity for this chapter's current review.
 pub fn review_key(chapter_id: &str, ver: IssueEditReviewVer) -> String {
@@ -32,10 +33,19 @@ pub fn ensure_entries(
     existing: &[IssueInfo],
 ) -> BaseRest<()> {
     //
+    if entries.len() > content_limit::PAGE_ISSUE_COUNT {
+        return Err(content_limit::exceeded("error-page-issue-limit"));
+    }
+
     let mut ids = HashSet::new();
 
     for entry in entries {
         //
+        content_limit::ensure_text_bounded([
+            Some(entry.variant.as_str()),
+            Some(entry.note.as_str()),
+        ])?;
+
         if entry.id.trim().is_empty()
             || !ids.insert(entry.id.as_str())
             || entry.trimmed_variant().is_empty()

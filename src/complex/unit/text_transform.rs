@@ -1,6 +1,7 @@
 //! Literal text transformation for existing Unit content.
 use std::collections::HashSet;
 
+use poprako_util::container::bounded_vector::BoundedVector;
 use poprako_util::i18n::trl;
 
 use crate::model::read::proj::unit::UnitInfo;
@@ -8,6 +9,7 @@ use crate::model::shared::unit::{UnitRevision, UnitTranslation};
 use crate::model::write::unit::{UnitEdit, UnitTransform};
 use crate::result::{BaseError, BaseRest, ExpectedVariant};
 use crate::util::Patch;
+use crate::value::content_limit;
 use crate::value::unit::UnitTextPart;
 
 /// Builds one content-only edit from non-overlapping literal transforms.
@@ -80,12 +82,12 @@ fn transform_text(
     //
     let mut origins = HashSet::with_capacity(unit_transform.transforms.len());
 
-    let mut matches = Vec::new();
+    let mut matches = BoundedVector::<_, { content_limit::TEXT_BYTES }>::new();
 
     for transform in &unit_transform.transforms {
         //
         if transform.origin.is_empty()
-            || !origins.insert(transform.origin.as_str())
+            || !origins.insert(transform.origin.as_ref())
         {
             return Err(invalid_unit_transform(
                 &unit_transform.unit_id,
@@ -97,14 +99,27 @@ fn transform_text(
             continue;
         }
 
-        matches.extend(original.match_indices(&transform.origin).map(
-            |(start, origin)| {
-                (start, start + origin.len(), transform.target.as_str())
-            },
-        ));
+        for (start, origin) in original.match_indices(transform.origin.as_ref())
+        {
+            matches
+                .try_push((
+                    start,
+                    start + origin.len(),
+                    transform.target.as_ref(),
+                ))
+                .map_err(|_| {
+                    //
+                    invalid_unit_transform(
+                        &unit_transform.unit_id,
+                        "match_count",
+                    )
+                })?;
+        }
     }
 
-    matches.sort_by_key(|text_match| (text_match.0, text_match.1));
+    let mut matches = matches.into_vec();
+
+    matches.sort_unstable_by_key(|text_match| (text_match.0, text_match.1));
 
     for (left_match, right_match) in matches.iter().zip(matches.iter().skip(1))
     {
@@ -122,7 +137,21 @@ fn transform_text(
         return accept!(None);
     }
 
-    let mut transformed = String::with_capacity(original.len());
+    // Disjoint original ranges can be subtracted before adding any replacements.
+    let retained = matches
+        .iter()
+        .fold(original.len(), |size, (start, end, _)| size - (end - start));
+
+    let size = matches
+        .iter()
+        .try_fold(retained, |size, (_, _, target)| {
+            //
+            size.checked_add(target.len())
+                .filter(|len| *len <= content_limit::TEXT_BYTES)
+        })
+        .ok_or_else(|| content_limit::exceeded("error-text-limit"))?;
+
+    let mut transformed = String::with_capacity(size);
 
     let mut cursor = 0;
 

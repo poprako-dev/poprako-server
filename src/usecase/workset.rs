@@ -33,6 +33,7 @@ use crate::part::repo::workset::WorksetRepo;
 use crate::result::{BaseError, BaseRest, ExpectedVariant};
 use crate::usecase::internal::member::MemberLoader;
 use crate::usecase::internal::util::LoadMode;
+use crate::value::content_limit::ensure_text_bounded;
 
 /// Creates a new workset inside a team.
 #[instrument(
@@ -51,6 +52,11 @@ where
     C::Level: AtLeast<ReptRead>,
     R: TeamRepo<C> + WorksetRepo<C> + MemberRepo<C> + Send + Sync,
 {
+    ensure_text_bounded([
+        Some(instr.name.as_str()),
+        instr.description.as_deref(),
+    ])?;
+
     let member_info = FindMemberInfo {
         user_id: &token.user_id,
         team_id: &instr.team_id,
@@ -184,6 +190,11 @@ where
     C: Context,
     R: WorksetRepo<C> + MemberRepo<C> + Sync,
 {
+    ensure_text_bounded([
+        Some(instr.name.as_str()),
+        instr.description.as_deref(),
+    ])?;
+
     let member_info = MemberLoader::load_info_from_workset(
         repo,
         LoadMode::Run,

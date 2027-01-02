@@ -1,13 +1,18 @@
+use poprako_util::container::bounded_string::BoundedString;
+use poprako_util::container::bounded_vector::BoundedVector;
+
 use crate::model::shared::unit::{UnitCoord, UnitRevision, UnitTranslation};
 use crate::util::Patch;
+use crate::value::content_limit::TEXT_BYTES;
+use crate::value::unit::MAX_UNIT_LITERAL_COUNT;
 
 /// One literal text transform applied against an original Unit field value.
 #[derive(Clone, PartialEq, Eq)]
 pub struct UnitTextTransform {
     /// Literal text selected in the original value.
-    pub origin: String,
+    pub origin: BoundedString<TEXT_BYTES>,
     /// Literal text inserted in place of each match.
-    pub target: String,
+    pub target: BoundedString<TEXT_BYTES>,
 }
 
 /// Text transforms requested for one permanent Unit.
@@ -16,7 +21,7 @@ pub struct UnitTransform {
     /// Permanent target Unit ID.
     pub unit_id: String,
     /// Literal transforms evaluated against the same original text.
-    pub transforms: Vec<UnitTextTransform>,
+    pub transforms: BoundedVector<UnitTextTransform, MAX_UNIT_LITERAL_COUNT>,
 }
 
 /// One normalized Unit mutation.

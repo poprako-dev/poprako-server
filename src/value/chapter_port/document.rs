@@ -1,6 +1,11 @@
 //! Native translation exchange documents independent of response DTOs.
 use serde::Deserialize;
 
+use poprako_util::container::bounded_vector::BoundedVector;
+
+use crate::value::page_source::MAX_CHAPTER_PAGE_SOURCE_COUNT;
+use crate::value::unit::MAX_PAGE_UNIT_COUNT;
+
 /// Unit object exchanged by the `PopRaKo` translation port.
 #[derive(Deserialize)]
 pub struct UnitTranslationDocument {
@@ -54,7 +59,7 @@ pub struct PageSourceTranslationDocument {
     pub page_index: usize,
 
     /// Units belonging to this page.
-    pub units: Vec<UnitTranslationDocument>,
+    pub units: BoundedVector<UnitTranslationDocument, MAX_PAGE_UNIT_COUNT>,
 }
 
 /// JSON document exchanged by the `PopRaKo` translation port.
@@ -73,7 +78,10 @@ pub struct ChapterTranslationDocument {
     pub comic_title: String,
 
     /// source pages and their translation units.
-    pub pages: Vec<PageSourceTranslationDocument>,
+    pub pages: BoundedVector<
+        PageSourceTranslationDocument,
+        MAX_CHAPTER_PAGE_SOURCE_COUNT,
+    >,
 }
 
 impl ChapterTranslationDocument {

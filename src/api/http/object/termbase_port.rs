@@ -4,7 +4,8 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "swagger")]
 use utoipa::{IntoParams, ToSchema};
 
-use crate::api::http::result::Wire;
+use crate::api::http::object::decoded_batch::DecodedBatch;
+use crate::api::http::result::{HttpError, Wire};
 use crate::data::instr::termbase_port::{
     AppendTermbaseInstr, AppendTermbaseTermInstr, ImportTermInstr,
     ImportTermbaseInstr,
@@ -13,27 +14,37 @@ use crate::data::val::termbase_port::{
     AppendTermbaseVal, ExportTermbaseVal, ImportTermbaseVal,
 };
 use crate::data::view::termbase_port::TermbaseTermView;
+use crate::value::content_limit::TERM_TARGET_COUNT;
+use crate::value::termbase::TERMBASE_TERM_LIMIT;
 
 /// One portable terminology entry supplied by an import request.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "swagger", derive(ToSchema))]
 pub struct ImportTermBody {
-    /// Source-language term or phrase.
+    /// Source-language term or phrase. Maximum 4096 UTF-8 bytes.
     pub source: String,
-    /// Target-language translations.
-    pub targets: Vec<String>,
-    /// Optional annotation or usage note.
+    /// Target-language translations. Maximum 4096 UTF-8 bytes per translation.
+    #[cfg_attr(
+        feature = "swagger",
+        schema(value_type = Vec<String>, max_items = 16)
+    )]
+    pub targets: DecodedBatch<String, TERM_TARGET_COUNT>,
+    /// Optional annotation or usage note. Maximum 4096 UTF-8 bytes.
     pub comment: Option<String>,
 }
 
-impl From<ImportTermBody> for ImportTermInstr {
+impl TryFrom<ImportTermBody> for ImportTermInstr {
+    // An invalid batch becomes an HTTP argument error.
+    type Error = HttpError;
+
     // Converts the value between the use-case and wire shapes.
-    fn from(value: ImportTermBody) -> Self {
-        Self {
+    fn try_from(value: ImportTermBody) -> Result<Self, Self::Error> {
+        //
+        Ok(Self {
             source: value.source,
-            targets: value.targets,
+            targets: value.targets.into_items("error-target-limit")?.collect(),
             comment: value.comment,
-        }
+        })
     }
 }
 
@@ -41,26 +52,31 @@ impl From<ImportTermBody> for ImportTermInstr {
 #[derive(Deserialize)]
 #[cfg_attr(feature = "swagger", derive(ToSchema))]
 pub struct ImportTermbaseBody {
-    /// Display name of the terminology base.
+    /// Display name of the terminology base. Maximum 4096 UTF-8 bytes.
     pub name: String,
-    /// Optional terminology-base description.
+    /// Optional terminology-base description. Maximum 4096 UTF-8 bytes.
     pub description: Option<String>,
     /// Portable terminology entries to import.
-    pub terms: Vec<ImportTermBody>,
+    #[cfg_attr(feature = "swagger", schema(value_type = Vec<ImportTermBody>))]
+    pub terms: DecodedBatch<ImportTermBody, TERMBASE_TERM_LIMIT>,
 }
 
-impl From<ImportTermbaseBody> for ImportTermbaseInstr {
+impl TryFrom<ImportTermbaseBody> for ImportTermbaseInstr {
+    // An invalid batch becomes an HTTP argument error.
+    type Error = HttpError;
+
     // Converts the value between the use-case and wire shapes.
-    fn from(value: ImportTermbaseBody) -> Self {
-        Self {
+    fn try_from(value: ImportTermbaseBody) -> Result<Self, Self::Error> {
+        //
+        Ok(Self {
             name: value.name,
             description: value.description,
             terms: value
                 .terms
-                .into_iter()
-                .map(std::convert::Into::into)
-                .collect(),
-        }
+                .into_items("error-termbase-term-limit")?
+                .map(ImportTermInstr::try_from)
+                .collect::<Result<_, _>>()?,
+        })
     }
 }
 
@@ -69,22 +85,30 @@ impl From<ImportTermbaseBody> for ImportTermbaseInstr {
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "swagger", derive(ToSchema))]
 pub struct AppendTermbaseTermBody {
-    /// Source-language term or phrase.
+    /// Source-language term or phrase. Maximum 4096 UTF-8 bytes.
     pub source: String,
-    /// Target-language translations in preferred order.
-    pub targets: Vec<String>,
-    /// Optional complete annotation block to merge.
+    /// Target-language translations in preferred order. Maximum 4096 UTF-8 bytes per translation.
+    #[cfg_attr(
+        feature = "swagger",
+        schema(value_type = Vec<String>, max_items = 16)
+    )]
+    pub targets: DecodedBatch<String, TERM_TARGET_COUNT>,
+    /// Optional complete annotation block to merge. Maximum 4096 UTF-8 bytes.
     pub comment: Option<String>,
 }
 
-impl From<AppendTermbaseTermBody> for AppendTermbaseTermInstr {
+impl TryFrom<AppendTermbaseTermBody> for AppendTermbaseTermInstr {
+    // An invalid batch becomes an HTTP argument error.
+    type Error = HttpError;
+
     // Converts the value between the use-case and wire shapes.
-    fn from(value: AppendTermbaseTermBody) -> Self {
-        Self {
+    fn try_from(value: AppendTermbaseTermBody) -> Result<Self, Self::Error> {
+        //
+        Ok(Self {
             source: value.source,
-            targets: value.targets,
+            targets: value.targets.into_items("error-target-limit")?.collect(),
             comment: value.comment,
-        }
+        })
     }
 }
 
@@ -94,19 +118,27 @@ impl From<AppendTermbaseTermBody> for AppendTermbaseTermInstr {
 #[cfg_attr(feature = "swagger", derive(ToSchema))]
 pub struct AppendTermbaseBody {
     /// Portable entries; an empty batch is a successful no-op.
-    pub terms: Vec<AppendTermbaseTermBody>,
+    #[cfg_attr(
+        feature = "swagger",
+        schema(value_type = Vec<AppendTermbaseTermBody>)
+    )]
+    pub terms: DecodedBatch<AppendTermbaseTermBody, TERMBASE_TERM_LIMIT>,
 }
 
-impl From<AppendTermbaseBody> for AppendTermbaseInstr {
+impl TryFrom<AppendTermbaseBody> for AppendTermbaseInstr {
+    // An invalid batch becomes an HTTP argument error.
+    type Error = HttpError;
+
     // Converts the value between the use-case and wire shapes.
-    fn from(value: AppendTermbaseBody) -> Self {
-        Self {
+    fn try_from(value: AppendTermbaseBody) -> Result<Self, Self::Error> {
+        //
+        Ok(Self {
             terms: value
                 .terms
-                .into_iter()
-                .map(std::convert::Into::into)
-                .collect(),
-        }
+                .into_items("error-termbase-term-limit")?
+                .map(AppendTermbaseTermInstr::try_from)
+                .collect::<Result<_, _>>()?,
+        })
     }
 }
 

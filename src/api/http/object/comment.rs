@@ -52,7 +52,7 @@ impl From<ListCommentInfosQuery> for ListCommentInfosInstr {
 pub struct CreateCommentBody {
     /// Target team identifier.
     pub team_id: String,
-    /// Comment body text.
+    /// Comment body text. Maximum 4096 UTF-8 bytes.
     pub content: String,
 }
 

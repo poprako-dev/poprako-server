@@ -122,7 +122,7 @@ pub async fn import_team(
             user_token,
             TermbaseScope::Team { team_id },
             query.force_merge,
-            instr.into(),
+            instr.try_into()?,
         )
         .await?;
 
@@ -168,7 +168,7 @@ pub async fn import_comic(
             user_token,
             TermbaseScope::Comic { comic_id },
             query.force_merge,
-            instr.into(),
+            instr.try_into()?,
         )
         .await?;
 
@@ -215,7 +215,7 @@ pub async fn append(
             (harn.nucl().rept_read(), harn.repo()),
             user_token,
             termbase_id,
-            instr.into(),
+            instr.try_into()?,
         )
         .await?;
 

@@ -162,7 +162,7 @@ where
                 }
 
                 exports.push(ComicArchiveExportMonthVal {
-                    month: month.label,
+                    month: month.label.to_string(),
                     archives: payloads,
                 });
             }

@@ -4,8 +4,9 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "swagger")]
 use utoipa::ToSchema;
 
+use crate::api::http::object::decoded_batch::DecodedBatch;
 use crate::api::http::object::issue::IssueRectObj;
-use crate::api::http::result::Wire;
+use crate::api::http::result::{HttpError, Wire};
 use crate::data::instr::issue_edit::{
     IssueEditEntryInstr, IssueEditRectInstr, RenameIssueEditVariantInstr,
     SavePageIssuesInstr,
@@ -15,6 +16,7 @@ use crate::data::val::issue_edit::{
     RenameIssueEditVariantVal, SavePageIssuesVal,
 };
 use crate::data::view::issue_edit::{IssueEditVariantCountView, IssueEditView};
+use crate::value::content_limit::PAGE_ISSUE_COUNT;
 
 /// Rectangle expressed in whole-page normalized coordinates.
 #[derive(Deserialize, Serialize)]
@@ -53,11 +55,11 @@ pub struct IssueEditEntryBody {
     /// Temporary identity for a new annotation; exclusive with id.
     pub local_id: Option<String>,
 
-    /// Nonblank category name.
+    /// Nonblank category name. Maximum 4096 UTF-8 bytes.
     pub variant: String,
     /// Null denotes a whole-page annotation.
     pub rect: Option<IssueEditRectBody>,
-    /// Original text, including empty strings and whitespace.
+    /// Original text, including empty strings and whitespace. Maximum 4096 UTF-8 bytes.
     pub note: String,
 }
 
@@ -75,7 +77,7 @@ impl From<IssueEditEntryBody> for IssueEditEntryInstr {
 }
 
 /// Complete ordered page replacement guarded by its loaded context.
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "swagger", derive(ToSchema))]
 pub struct SavePageIssuesBody {
@@ -88,22 +90,30 @@ pub struct SavePageIssuesBody {
     pub image_ver: Option<u32>,
 
     /// Final ordered contents; empty clears the page.
-    pub issues: Vec<IssueEditEntryBody>,
+    #[cfg_attr(
+        feature = "swagger",
+        schema(value_type = Vec<IssueEditEntryBody>, max_items = 100)
+    )]
+    pub issues: DecodedBatch<IssueEditEntryBody, PAGE_ISSUE_COUNT>,
 }
 
-impl From<SavePageIssuesBody> for SavePageIssuesInstr {
+impl TryFrom<SavePageIssuesBody> for SavePageIssuesInstr {
+    // An invalid batch becomes an HTTP argument error.
+    type Error = HttpError;
+
     // Converts the value between the use-case and wire shapes.
-    fn from(value: SavePageIssuesBody) -> Self {
-        Self {
+    fn try_from(value: SavePageIssuesBody) -> Result<Self, Self::Error> {
+        //
+        Ok(Self {
             review_key: value.review_key,
             revision: value.revision,
             image_ver: value.image_ver,
             issues: value
                 .issues
-                .into_iter()
+                .into_items("error-page-issue-limit")?
                 .map(std::convert::Into::into)
                 .collect(),
-        }
+        })
     }
 }
 
@@ -117,9 +127,9 @@ pub struct RenameIssueEditVariantBody {
     /// Decimal chapter revision from the category summary.
     pub revision: String,
 
-    /// Current category name.
+    /// Current category name. Maximum 4096 UTF-8 bytes.
     pub from: String,
-    /// New category name.
+    /// New category name. Maximum 4096 UTF-8 bytes.
     pub to: String,
 }
 

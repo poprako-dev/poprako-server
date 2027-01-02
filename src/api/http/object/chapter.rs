@@ -27,7 +27,7 @@ pub struct CreateChapterBody {
     pub comic_id: String,
 
     /// Optional display subtitle; defaults to a generated value
-    /// if omitted (see [`default_subtitle`]).
+    /// if omitted (see [`default_subtitle`]). Maximum 4096 UTF-8 bytes.
     ///
     /// [`default_subtitle`]: crate::complex::chapter::default_subtitle
     pub subtitle: Option<String>,
@@ -119,7 +119,7 @@ pub struct UpdateChapterInfoBody {
     /// Chapter identifier to update.
     pub id: String,
 
-    /// New display subtitle; `None` leaves the current value unchanged.
+    /// New display subtitle; `None` leaves the current value unchanged. Maximum 4096 UTF-8 bytes.
     pub subtitle: Option<String>,
 }
 

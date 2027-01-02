@@ -2983,6 +2983,8 @@ name = "poprako-util"
 version = "1.0.0"
 dependencies = [
  "fluent-templates",
+ "serde",
+ "serde_json",
  "time",
  "unic-langid",
 ]

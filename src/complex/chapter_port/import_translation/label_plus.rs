@@ -1,6 +1,8 @@
 //! `LabelPlus` text structure validation and page-unit assembly.
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
+use poprako_util::LimitExceeded;
+use poprako_util::container::bounded_vector::BoundedVector;
 use poprako_util::i18n::{trl, trl_kv};
 
 use crate::model::write::translation_import::{
@@ -8,6 +10,7 @@ use crate::model::write::translation_import::{
     UnitTranslationImportSource,
 };
 use crate::result::{BaseError, BaseRest, ExpectedVariant};
+use crate::value::content_limit;
 use crate::value::page_source::MAX_CHAPTER_PAGE_SOURCE_COUNT;
 use crate::value::unit::MAX_PAGE_UNIT_COUNT;
 
@@ -122,7 +125,9 @@ pub fn parse_label_plus_unit_header(
 
 /// Flush the buffered `LabelPlus` unit into the current page.
 pub fn flush_label_plus_unit(
-    current_page: &mut Option<Vec<UnitTranslationImport>>,
+    current_page: &mut Option<
+        BoundedVector<UnitTranslationImport, MAX_PAGE_UNIT_COUNT>,
+    >,
     current_unit: &mut Option<LabelPlusUnit>,
     main_text: &mut String,
 ) -> BaseRest<()> {
@@ -135,15 +140,6 @@ pub fn flush_label_plus_unit(
         return Err(invalid_label_plus_content("LabelPlus unit has no page"));
     };
 
-    if page_source_units.len() >= MAX_PAGE_UNIT_COUNT {
-        //
-        return Err(invalid_label_plus_limit(
-            "error-chapter-import-unit-count",
-            MAX_PAGE_UNIT_COUNT,
-            "LabelPlus page has too many units",
-        ));
-    }
-
     if page_source_units
         .iter()
         .any(|unit| unit.index == label_plus_unit.index)
@@ -154,9 +150,15 @@ pub fn flush_label_plus_unit(
         ));
     }
 
-    let (text, typography_note) = split_label_plus_text(main_text);
+    let (body, note) = split_label_plus_text(main_text);
 
-    page_source_units.push(UnitTranslationImport {
+    content_limit::ensure_text_bounded([Some(body), note])?;
+
+    let text = normalize_label_plus_text(body);
+
+    let typography_note = note.and_then(normalize_label_plus_text);
+
+    let unit = UnitTranslationImport {
         index: label_plus_unit.index,
         x_coord: label_plus_unit.x_coord,
         y_coord: label_plus_unit.y_coord,
@@ -165,45 +167,23 @@ pub fn flush_label_plus_unit(
         typography_note,
         translation_note: None,
         source: UnitTranslationImportSource::LabelPlus { text },
-    });
+    };
+
+    page_source_units.try_push(unit).map_err(|_| {
+        //
+        invalid_label_plus_limit(
+            "error-chapter-import-unit-count",
+            MAX_PAGE_UNIT_COUNT,
+            "LabelPlus page has too many units",
+        )
+    })?;
 
     main_text.clear();
 
     accept!(())
 }
 
-/// Validate and order one parsed `LabelPlus` page.
-pub fn finalize_label_plus_page(
-    page: &mut [UnitTranslationImport],
-) -> BaseRest<()> {
-    //
-    if page.len() > MAX_PAGE_UNIT_COUNT {
-        //
-        return Err(invalid_label_plus_limit(
-            "error-chapter-import-unit-count",
-            MAX_PAGE_UNIT_COUNT,
-            "LabelPlus page has too many units",
-        ));
-    }
-
-    let mut indexes = HashSet::with_capacity(page.len());
-
-    for unit in page.iter() {
-        //
-        if !indexes.insert(unit.index) {
-            //
-            return Err(invalid_label_plus_content(
-                "invalid LabelPlus unit index",
-            ));
-        }
-    }
-
-    page.sort_by_key(|unit| unit.index);
-
-    accept!(())
-}
-
-/// Validate the fixed `LabelPlus` preamble and its separator layout.
+/// Validate the format version and content separator.
 pub fn validate_label_plus_header<'a, I>(lines: &mut I) -> BaseRest<()>
 where
     I: Iterator<Item = &'a str>,
@@ -267,8 +247,8 @@ pub fn parse_label_plus(
     validate_label_plus_header(&mut lines)?;
 
     let (mut pages, mut current_page, mut current_unit, mut main_text) = (
-        Vec::new(),
-        None::<Vec<UnitTranslationImport>>,
+        BoundedVector::<_, MAX_CHAPTER_PAGE_SOURCE_COUNT>::new(),
+        None::<BoundedVector<UnitTranslationImport, MAX_PAGE_UNIT_COUNT>>,
         None::<LabelPlusUnit>,
         String::new(),
     );
@@ -283,17 +263,21 @@ pub fn parse_label_plus(
                 &mut main_text,
             )?;
 
-            if let Some(mut units) = current_page.take() {
+            if let Some(units) = current_page.take() {
                 //
-                finalize_label_plus_page(&mut units)?;
+                let mut units = units.into_vec();
 
-                pages.push(PageSourceTranslationImport {
-                    page_source_index: pages.len(),
-                    units,
-                });
+                units.sort_unstable_by_key(|unit| unit.index);
+
+                pages
+                    .try_push(PageSourceTranslationImport {
+                        page_source_index: pages.len(),
+                        units,
+                    })
+                    .map_err(page_limit_error)?;
             }
 
-            current_page = Some(Vec::new());
+            current_page = Some(BoundedVector::new());
 
             continue;
         }
@@ -334,6 +318,14 @@ pub fn parse_label_plus(
 
         if current_unit.is_some() {
             //
+            // Allow separate text and note fields, their delimiters and the final newline.
+            const BUFFER_BYTES: usize =
+                2 * content_limit::TEXT_BYTES + "\n\n######\n".len();
+
+            if main_text.len().saturating_add(line.len()) >= BUFFER_BYTES {
+                return Err(content_limit::exceeded("error-text-limit"));
+            }
+
             main_text.push_str(line);
 
             main_text.push('\n');
@@ -346,26 +338,21 @@ pub fn parse_label_plus(
         &mut main_text,
     )?;
 
-    if let Some(mut units) = current_page.take() {
+    if let Some(units) = current_page.take() {
         //
-        finalize_label_plus_page(&mut units)?;
+        let mut units = units.into_vec();
 
-        pages.push(PageSourceTranslationImport {
-            page_source_index: pages.len(),
-            units,
-        });
+        units.sort_unstable_by_key(|unit| unit.index);
+
+        pages
+            .try_push(PageSourceTranslationImport {
+                page_source_index: pages.len(),
+                units,
+            })
+            .map_err(page_limit_error)?;
     }
 
-    if pages.len() > MAX_CHAPTER_PAGE_SOURCE_COUNT {
-        //
-        return Err(invalid_label_plus_limit(
-            "error-chapter-import-page-count",
-            MAX_CHAPTER_PAGE_SOURCE_COUNT,
-            "LabelPlus document has too many pages",
-        ));
-    }
-
-    accept!(pages)
+    accept!(pages.into_vec())
 }
 
 // Remove only spaces and tabs that follow `LabelPlus` structure lines.
@@ -382,6 +369,40 @@ fn invalid_label_plus_content(condition: &str) -> BaseError {
         condition,
         "chapter import content is invalid",
     }
+}
+
+// Extract only a complete trailing annotation, preserving internal blank lines.
+fn split_label_plus_text(text: &str) -> (&str, Option<&str>) {
+    //
+    let text = text.trim_matches('\n');
+
+    let Some(without_end) = text.strip_suffix("###") else {
+        return (text, None);
+    };
+
+    let text_and_note = without_end
+        .rsplit_once("\n\n###")
+        .or_else(|| without_end.strip_prefix("###").map(|note| ("", note)));
+
+    let Some((body, note)) = text_and_note else {
+        return (text, None);
+    };
+
+    if note.contains("###") {
+        return (text, None);
+    }
+
+    (body, Some(note))
+}
+
+// Copies non-blank `LabelPlus` text while preserving whitespace and lines.
+fn normalize_label_plus_text(text: &str) -> Option<String> {
+    //
+    if text.trim().is_empty() {
+        return None;
+    }
+
+    Some(text.to_owned())
 }
 
 // Construct a localized limit error for LabelPlus input.
@@ -402,39 +423,12 @@ fn invalid_label_plus_limit(
     }
 }
 
-// Extract only a complete trailing annotation, preserving internal blank lines.
-fn split_label_plus_text(text: &str) -> (Option<String>, Option<String>) {
+// Report a page overflow as soon as the page is assembled.
+fn page_limit_error(_: LimitExceeded) -> BaseError {
     //
-    let text = text.trim_matches('\n');
-
-    let Some(without_end) = text.strip_suffix("###") else {
-        return (normalize_label_plus_text(text), None);
-    };
-
-    let text_and_note = without_end
-        .rsplit_once("\n\n###")
-        .or_else(|| without_end.strip_prefix("###").map(|note| ("", note)));
-
-    let Some((body, note)) = text_and_note else {
-        return (normalize_label_plus_text(text), None);
-    };
-
-    if note.contains("###") {
-        return (normalize_label_plus_text(text), None);
-    }
-
-    (
-        normalize_label_plus_text(body),
-        normalize_label_plus_text(note),
+    invalid_label_plus_limit(
+        "error-chapter-import-page-count",
+        MAX_CHAPTER_PAGE_SOURCE_COUNT,
+        "LabelPlus document has too many pages",
     )
-}
-
-// Copies non-blank `LabelPlus` text while preserving whitespace and lines.
-fn normalize_label_plus_text(text: &str) -> Option<String> {
-    //
-    if text.trim().is_empty() {
-        return None;
-    }
-
-    Some(text.to_owned())
 }

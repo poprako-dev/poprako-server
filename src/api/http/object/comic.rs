@@ -4,11 +4,12 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "swagger")]
 use utoipa::{IntoParams, ToSchema};
 
+use crate::api::http::object::decoded_batch::DecodedBatch;
 use crate::api::http::object::team::TeamInfoObj;
 use crate::api::http::object::upload::ImageUploadSlotObj;
 use crate::api::http::object::user::UserInfoObj;
 use crate::api::http::object::workset::WorksetInfoObj;
-use crate::api::http::result::Wire;
+use crate::api::http::result::{HttpError, Wire};
 use crate::data::instr::comic::{
     AllocComicCoverInstr, CreateComicInstr, GetComicInfoInstr,
     ListComicInfosInstr, MarkComicCoverUploadedInstr, PutComicTagsInstr,
@@ -18,6 +19,7 @@ use crate::data::val::comic::{AllocComicCoverVal, CreateComicVal};
 use crate::data::view::comic::ComicInfoView;
 use crate::data::view::obj_url::ObjUrlView;
 use crate::value::comic::{ComicInclOpt, ComicStatus, ComicWithOpt};
+use crate::value::content_limit::TAG_COUNT;
 use crate::value::image::{ImageExt, ImageHash};
 use crate::value::pagination::PubListLimit;
 use crate::value::role::RoleMask;
@@ -74,14 +76,14 @@ pub struct CreateComicBody {
     /// Parent workset identifier.
     pub workset_id: String,
 
-    /// Comic title.
+    /// Comic title. Maximum 4096 UTF-8 bytes.
     pub title: String,
-    /// Comic author name.
+    /// Comic author name. Maximum 4096 UTF-8 bytes.
     pub author: String,
-    /// Optional description of the comic.
+    /// Optional description of the comic. Maximum 4096 UTF-8 bytes.
     pub description: Option<String>,
 
-    /// Optional subtitle for the first chapter created alongside the comic.
+    /// Optional subtitle for the first chapter created alongside the comic. Maximum 4096 UTF-8 bytes.
     pub first_chapter_subtitle: Option<String>,
 
     /// Optional worker roles assigned to the creator on the first chapter.
@@ -115,11 +117,11 @@ pub struct UpdateComicInfoBody {
     /// Comic identifier.
     pub id: String,
 
-    /// Updated comic title.
+    /// Updated comic title. Maximum 4096 UTF-8 bytes.
     pub title: String,
-    /// Updated author name.
+    /// Updated author name. Maximum 4096 UTF-8 bytes.
     pub author: String,
-    /// Updated description.
+    /// Updated description. Maximum 4096 UTF-8 bytes.
     pub description: Option<String>,
 }
 
@@ -407,14 +409,23 @@ pub struct ComicListQuery {
 #[derive(Deserialize)]
 #[cfg_attr(feature = "swagger", derive(ToSchema))]
 pub struct PutComicTagsBody {
-    /// Ordered, unique strings. An empty array clears the tags.
-    #[cfg_attr(feature = "swagger", schema(value_type = HashSet<String>))]
-    pub tags: Vec<String>,
+    /// Ordered, unique strings. An empty array clears the tags. Maximum 64 UTF-8 bytes per tag.
+    #[cfg_attr(
+        feature = "swagger",
+        schema(value_type = HashSet<String>, max_items = 16)
+    )]
+    pub tags: DecodedBatch<String, TAG_COUNT>,
 }
 
-impl From<PutComicTagsBody> for PutComicTagsInstr {
+impl TryFrom<PutComicTagsBody> for PutComicTagsInstr {
+    // An invalid batch becomes an HTTP argument error.
+    type Error = HttpError;
+
     // Convert the wire body into the use-case input.
-    fn from(value: PutComicTagsBody) -> Self {
-        Self { tags: value.tags }
+    fn try_from(value: PutComicTagsBody) -> Result<Self, Self::Error> {
+        //
+        Ok(Self {
+            tags: value.tags.into_items("error-tag-limit")?.collect(),
+        })
     }
 }

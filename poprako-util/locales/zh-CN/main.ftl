@@ -123,3 +123,8 @@ error-stale-page-artwork-upload = 成稿图片上传版本已过期。
 error-review-changed = 本页或审查已更新，请重新读取后重试
 error-review-category-name = 分类名称不能为空、重复或修改默认分类
 error-review-save-reused = 保存批次标识已用于其他内容
+
+error-text-limit = 单个文本字段不能超过 4096 个 UTF-8 字节
+error-tag-limit = 标签最多 16 个，每个不能超过 64 个 UTF-8 字节
+error-target-limit = 每个术语最多有 16 个译名
+error-page-issue-limit = 每页最多有 100 条批注

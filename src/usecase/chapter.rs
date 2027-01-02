@@ -50,6 +50,7 @@ use crate::usecase::internal::member::MemberLoader;
 use crate::usecase::internal::util::LoadMode;
 use crate::usecase::internal::view::chapter_info_views;
 use crate::value::chapter_workflow_record::ChapterWorkflowRecordPayload;
+use crate::value::content_limit::ensure_text_bounded;
 
 /// Lists chapters under one comic.
 #[instrument(
@@ -190,6 +191,8 @@ where
         + Send
         + Sync,
 {
+    ensure_text_bounded([instr.subtitle.as_deref()])?;
+
     let member_info = MemberLoader::load_info_from_comic(
         repo,
         LoadMode::Run,
@@ -271,6 +274,8 @@ where
         + Send
         + Sync,
 {
+    ensure_text_bounded([instr.subtitle.as_deref()])?;
+
     let member_info = MemberLoader::load_info_from_chapter(
         repo,
         LoadMode::Run,

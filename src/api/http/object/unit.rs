@@ -6,23 +6,25 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "swagger")]
 use utoipa::{IntoParams, ToSchema};
 
-use crate::api::http::result::Wire;
+use crate::api::http::object::decoded_batch::DecodedBatch;
+use crate::api::http::result::{HttpError, Wire};
 use crate::data::instr::unit::{
-    ListPageSourceUnitInfosInstr, SavePageSourceUnitEditsInstr,
-    SearchChapterUnitInfosInstr, TransformChapterUnitsInstr, UnitCoordInstr,
-    UnitEditInstr, UnitRevisionInstr, UnitTextTransformInstr,
-    UnitTransformInstr, UnitTranslationInstr,
+    ListPageSourceUnitInfosInstr, SearchChapterUnitInfosInstr,
+    TransformChapterUnitsInstr, UnitCoordInstr, UnitEditInstr,
+    UnitRevisionInstr, UnitTextTransformInstr, UnitTransformInstr,
+    UnitTranslationInstr,
 };
 use crate::data::val::unit::{
     CreatedUnitIdVal, ListPageSourceUnitInfosVal, SavePageSourceUnitEditsVal,
 };
 use crate::data::view::unit::UnitInfoView;
 use crate::util::Patch;
+use crate::value::unit::{
+    MAX_UNIT_LITERAL_COUNT, MAX_UNIT_TRANSFORM_COUNT, UnitTextPart,
+};
 
 #[cfg(feature = "swagger")]
 use crate::util::patch_input::PatchInput;
-
-use crate::value::unit::UnitTextPart;
 
 /// Input parameters for listing visible Units under one source page.
 #[derive(Debug, Deserialize)]
@@ -62,42 +64,14 @@ impl From<SearchChapterUnitInfosBody> for SearchChapterUnitInfosInstr {
     }
 }
 
-/// Input parameters for saving a batch of Unit edits.
-#[derive(Deserialize)]
-pub struct SavePageSourceUnitEditsBody {
-    /// Client-generated identity of this immutable save batch.
-    pub save_id: String,
-
-    /// source page whose Units are being edited.
-    pub page_source_id: String,
-
-    /// Ordered batch of Unit edits.
-    pub edits: Vec<UnitEditBody>,
-}
-
-impl From<SavePageSourceUnitEditsBody> for SavePageSourceUnitEditsInstr {
-    // Converts the value between the use-case and wire shapes.
-    fn from(value: SavePageSourceUnitEditsBody) -> Self {
-        Self {
-            save_id: value.save_id,
-            page_source_id: value.page_source_id,
-            edits: value
-                .edits
-                .into_iter()
-                .map(std::convert::Into::into)
-                .collect(),
-        }
-    }
-}
-
 /// One literal text transform supplied by the client.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "swagger", derive(ToSchema))]
 #[serde(deny_unknown_fields)]
 pub struct UnitTextTransformBody {
-    /// Literal text selected in the original value.
+    /// Literal text selected in the original value. Maximum 4096 UTF-8 bytes.
     pub origin: String,
-    /// Literal text inserted for each selected match.
+    /// Literal text inserted for each selected match. Maximum 4096 UTF-8 bytes.
     pub target: String,
 }
 
@@ -119,20 +93,28 @@ pub struct UnitTransformBody {
     /// Permanent target Unit ID.
     pub unit_id: String,
     /// Literal transforms evaluated against the same original text.
-    pub transforms: Vec<UnitTextTransformBody>,
+    #[cfg_attr(
+        feature = "swagger",
+        schema(value_type = Vec<UnitTextTransformBody>)
+    )]
+    pub transforms: DecodedBatch<UnitTextTransformBody, MAX_UNIT_LITERAL_COUNT>,
 }
 
-impl From<UnitTransformBody> for UnitTransformInstr {
-    // Converts the value between the use-case and wire shapes.
-    fn from(value: UnitTransformBody) -> Self {
-        Self {
+impl TryFrom<UnitTransformBody> for UnitTransformInstr {
+    // An invalid batch becomes an HTTP argument error.
+    type Error = HttpError;
+
+    // Convert the validated batch into its use-case instruction.
+    fn try_from(value: UnitTransformBody) -> Result<Self, Self::Error> {
+        //
+        Ok(Self {
             unit_id: value.unit_id,
             transforms: value
                 .transforms
-                .into_iter()
+                .into_items("error-invalid-unit-transform")?
                 .map(std::convert::Into::into)
                 .collect(),
-        }
+        })
     }
 }
 
@@ -144,20 +126,28 @@ pub struct TransformChapterUnitsBody {
     /// Unit text field selected for transformation.
     pub part: UnitTextPart,
     /// Selected Units and their literal transforms.
-    pub units: Vec<UnitTransformBody>,
+    #[cfg_attr(
+        feature = "swagger",
+        schema(value_type = Vec<UnitTransformBody>)
+    )]
+    pub units: DecodedBatch<UnitTransformBody, MAX_UNIT_TRANSFORM_COUNT>,
 }
 
-impl From<TransformChapterUnitsBody> for TransformChapterUnitsInstr {
-    // Converts the value between the use-case and wire shapes.
-    fn from(value: TransformChapterUnitsBody) -> Self {
-        Self {
+impl TryFrom<TransformChapterUnitsBody> for TransformChapterUnitsInstr {
+    // An invalid batch becomes an HTTP argument error.
+    type Error = HttpError;
+
+    // Convert the validated batch into its use-case instruction.
+    fn try_from(value: TransformChapterUnitsBody) -> Result<Self, Self::Error> {
+        //
+        Ok(Self {
             part: value.part,
             units: value
                 .units
-                .into_iter()
-                .map(std::convert::Into::into)
-                .collect(),
-        }
+                .into_items("error-invalid-unit-transform-count")?
+                .map(UnitTransformInstr::try_from)
+                .collect::<Result<_, _>>()?,
+        })
     }
 }
 
@@ -183,10 +173,10 @@ pub enum UnitEditBody {
         /// Initial page-relative coordinate.
         coord: UnitCoordBody,
 
-        /// Initial text annotation delivered to typesetters.
+        /// Initial text annotation delivered to typesetters. Maximum 4096 UTF-8 bytes.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         typography_note: Option<String>,
-        /// Initial communication between translators and proofreaders.
+        /// Initial communication between translators and proofreaders. Maximum 4096 UTF-8 bytes.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         translation_note: Option<String>,
 
@@ -221,14 +211,14 @@ pub enum UnitEditBody {
         #[serde(default)]
         coord: Option<UnitCoordBody>,
 
-        /// Three-state typesetting annotation patch.
+        /// Three-state typesetting annotation patch. Maximum 4096 UTF-8 bytes.
         #[serde(default, skip_serializing_if = "Patch::is_skip")]
         #[cfg_attr(
             feature = "swagger",
             schema(value_type = Option<PatchInput<String>>)
         )]
         typography_note: Patch<String>,
-        /// Three-state translator and proofreader communication patch.
+        /// Three-state translator and proofreader communication patch. Maximum 4096 UTF-8 bytes.
         #[serde(default, skip_serializing_if = "Patch::is_skip")]
         #[cfg_attr(
             feature = "swagger",
@@ -340,7 +330,7 @@ impl From<UnitCoordBody> for UnitCoordInstr {
 #[cfg_attr(feature = "swagger", derive(ToSchema))]
 #[serde(deny_unknown_fields)]
 pub struct UnitTranslationBody {
-    /// Replacement translated text.
+    /// Replacement translated text. Maximum 4096 UTF-8 bytes.
     pub translated_text: String,
 }
 
@@ -361,7 +351,7 @@ pub struct UnitRevisionBody {
     /// Replacement approval state.
     pub is_proofread: bool,
 
-    /// Replacement proofread text.
+    /// Replacement proofread text. Maximum 4096 UTF-8 bytes.
     #[serde(default)]
     pub proofread_text: Option<String>,
 }

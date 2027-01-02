@@ -50,6 +50,7 @@ use crate::part::repo::user::UserRepo;
 use crate::result::{BaseError, BaseRest, ExpectedVariant};
 use crate::usecase::team::view::team_info_view;
 use crate::value::business_id::TeamId;
+use crate::value::content_limit::ensure_text_bounded;
 use crate::value::image::{ImageKind, TeamAvatarKey};
 use crate::value::role::{RoleField, RoleMask};
 
@@ -81,6 +82,11 @@ where
     R: TeamRepo<C> + UserRepo<C> + MemberRepo<C> + Send + Sync,
     O: ObjDeptView<TeamAvatar, C> + Sync,
 {
+    ensure_text_bounded([
+        Some(instr.name.as_str()),
+        Some(instr.description.as_str()),
+    ])?;
+
     let user_info = GetUserInfo { id: &token.user_id }.run_on(repo).await?;
 
     team_perm_complex::ensure_user_can_create(&user_info)?;
@@ -148,6 +154,11 @@ where
     C: Context,
     R: TeamRepo<C> + MemberRepo<C> + Sync,
 {
+    ensure_text_bounded([
+        Some(instr.name.as_str()),
+        Some(instr.description.as_str()),
+    ])?;
+
     let member_info = FindMemberInfo {
         user_id: &token.user_id,
         team_id: &instr.id,

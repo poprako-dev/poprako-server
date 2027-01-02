@@ -315,6 +315,47 @@ export async function runIt05Module(ctx: RunCtx): Promise<void> {
         },
     ]);
 
+    // Check the UTF-8 limit before saving or applying an expanding replacement.
+    const oversized = "字".repeat(1365) + "ab";
+    for (const fields of [
+        { translation: { type: "assign", value: { translated_text: oversized } } },
+        { revision: { type: "assign", value: { is_proofread: true, proofread_text: oversized } } },
+        { typography_note: { type: "assign", value: oversized } },
+        { translation_note: { type: "assign", value: oversized } },
+    ]) {
+        expectError(
+            await trans01.api.post<ErrorBody>(
+                `/api/v1/page-sources/${p0Id}/units/save?save_id=${crypto.randomUUID()}`,
+                [{ edit: "patch", id: p0UnitIds[0]!, ...fields }],
+            ),
+            422,
+            2,
+        );
+    }
+    expectError(
+        await trans01.api.post<ErrorBody>(`/api/v1/chapters/${mainChapterId}/units/transform`, {
+            part: "translated_text",
+            units: [{ unit_id: p0UnitIds[0]!, transforms: [{ origin: "a", target: "x".repeat(2048) }] }],
+        }),
+        422,
+        2,
+    );
+
+    // Reject more than 20 literal transforms on one Unit.
+    expectError(
+        await trans01.api.post<ErrorBody>(`/api/v1/chapters/${mainChapterId}/units/transform`, {
+            part: "translated_text",
+            units: [
+                {
+                    unit_id: p0UnitIds[0]!,
+                    transforms: Array.from({ length: 21 }, (_, index) => ({ origin: String(index), target: "x" })),
+                },
+            ],
+        }),
+        422,
+        2,
+    );
+
     await transformChapterUnits(trans01.api, mainChapterId, "translated_text", [
         {
             unit_id: p0UnitIds[0]!,

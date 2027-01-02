@@ -2,6 +2,8 @@
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use poprako_util::container::bounded_string::BoundedString;
+
 /// Closed registry of business identity namespaces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BusinessIdKind {
@@ -202,10 +204,11 @@ macro_rules! business_identity {
             where
                 D: Deserializer<'de>,
             {
-                let value = String::deserialize(deserializer)?;
+                let value = BoundedString::<
+                    { BusinessIdKind::$kind.prefix().len() + 2 + 11 },
+                >::deserialize(deserializer)?;
 
-                <Self as poprako_obj_dept::key::ObjId>::from_owned(value)
-                    .map_err(D::Error::custom)
+                Self::new(&value).map_err(D::Error::custom)
             }
         }
 

@@ -64,3 +64,32 @@ fn fuzzy_source_borrows_trimmed_content_and_omits_blank_filters() {
         assert_eq!(normalize_fuzzy_source(source), None);
     }
 }
+
+#[test]
+fn term_limits_reject_excess_utf8_bytes_and_target_count() {
+    let full = "字".repeat(1365) + "a";
+
+    let targets = (0..16).map(|index| index.to_string()).collect::<Vec<_>>();
+
+    assert!(
+        build_import(full.clone(), targets.clone(), Some(full.clone())).is_ok()
+    );
+
+    let oversized = full + "x";
+
+    assert!(build_import(oversized.clone(), targets.clone(), None).is_err());
+
+    assert!(
+        build_import("term".into(), vec![oversized.clone()], None).is_err()
+    );
+
+    assert!(
+        build_import("term".into(), targets.clone(), Some(oversized)).is_err()
+    );
+
+    let mut too_many = targets;
+
+    too_many.push("extra".into());
+
+    assert!(build_import("term".into(), too_many, None).is_err());
+}

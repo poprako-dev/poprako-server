@@ -154,6 +154,8 @@ export async function runIt14Module(ctx: RunCtx): Promise<void> {
     // IS3: rejected imports preserve the full review, including duplicate or unknown targets.
     const target = body.pages[0]!;
     const invalidBodies = [
+        { pages: [{ ...target, issues: Array.from({ length: 101 }, () => ({ variant: "review", note: "" })) }] },
+        { pages: [{ ...target, issues: [{ variant: "review", note: "字".repeat(1366) }] }] },
         { pages: [{ ...target, issues: [{ variant: " ", note: "" }] }] },
         { pages: [target, target] },
         { pages: [{ ...target, page_artwork_id: sourcePageSourceId }] },

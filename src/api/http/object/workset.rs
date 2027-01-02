@@ -19,9 +19,9 @@ pub struct CreateWorksetBody {
     /// Owning team identifier to create the workset under.
     pub team_id: String,
 
-    /// Display name for the new workset.
+    /// Display name for the new workset. Maximum 4096 UTF-8 bytes.
     pub name: String,
-    /// Optional description for the new workset.
+    /// Optional description for the new workset. Maximum 4096 UTF-8 bytes.
     pub description: Option<String>,
 }
 
@@ -45,9 +45,9 @@ pub struct UpdateWorksetInfoBody {
     /// Workset identifier to update.
     pub id: String,
 
-    /// Updated workset display name.
+    /// Updated workset display name. Maximum 4096 UTF-8 bytes.
     pub name: String,
-    /// Updated workset description.
+    /// Updated workset description. Maximum 4096 UTF-8 bytes.
     pub description: Option<String>,
 }
 

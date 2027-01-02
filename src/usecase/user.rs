@@ -39,6 +39,7 @@ use crate::part::repo::user::UserRepo;
 use crate::result::{BaseError, BaseRest, ExpectedVariant};
 use crate::usecase::user::view::user_info_view;
 use crate::value::business_id::UserId;
+use crate::value::content_limit::ensure_text_bounded;
 use crate::value::image::{ImageKind, UserAvatarKey};
 
 /// Fetches a user's profile with avatar URL resolution.
@@ -101,6 +102,8 @@ where
     C::Level: AtLeast<ReptRead>,
     R: UserRepo<C> + MemberRepo<C> + Send + Sync,
 {
+    ensure_text_bounded([Some(instr.nickname.as_str())])?;
+
     // Only the user themselves can update their own profile.
     if token.user_id != instr.id {
         //

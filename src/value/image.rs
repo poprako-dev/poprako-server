@@ -14,6 +14,7 @@ use utoipa::ToSchema;
 
 use poprako_obj_dept::key::ObjId;
 use poprako_obj_dept::rest::{ObjDeptError, ObjDeptRest};
+use poprako_util::container::bounded_string::BoundedString;
 
 use crate::value::business_id::{
     ChapterId, ComicId, PageSourceId, TeamId, UserId,
@@ -143,7 +144,7 @@ impl<'de> Deserialize<'de> for ImageHash {
     where
         D: Deserializer<'de>,
     {
-        let encoded = String::deserialize(deserializer)?;
+        let encoded = BoundedString::<44>::deserialize(deserializer)?;
 
         Self::parse_rfc4648(&encoded).ok_or_else(|| {
             //

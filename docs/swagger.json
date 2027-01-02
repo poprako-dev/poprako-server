@@ -5830,18 +5830,19 @@
               "string",
               "null"
             ],
-            "description": "Optional complete annotation block to merge."
+            "description": "Optional complete annotation block to merge. Maximum 4096 UTF-8 bytes."
           },
           "source": {
             "type": "string",
-            "description": "Source-language term or phrase."
+            "description": "Source-language term or phrase. Maximum 4096 UTF-8 bytes."
           },
           "targets": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Target-language translations in preferred order."
+            "description": "Target-language translations in preferred order. Maximum 4096 UTF-8 bytes per translation.",
+            "maxItems": 16
           }
         },
         "additionalProperties": false
@@ -6897,7 +6898,7 @@
         "properties": {
           "content": {
             "type": "string",
-            "description": "Announcement body content."
+            "description": "Announcement body content. Maximum 4096 UTF-8 bytes."
           },
           "team_id": {
             "type": "string",
@@ -6905,7 +6906,7 @@
           },
           "title": {
             "type": "string",
-            "description": "Announcement title."
+            "description": "Announcement title. Maximum 4096 UTF-8 bytes."
           }
         }
       },
@@ -6990,7 +6991,7 @@
               "string",
               "null"
             ],
-            "description": "Optional display subtitle; defaults to a generated value\nif omitted (see [`default_subtitle`]).\n\n[`default_subtitle`]: crate::complex::chapter::default_subtitle"
+            "description": "Optional display subtitle; defaults to a generated value\nif omitted (see [`default_subtitle`]). Maximum 4096 UTF-8 bytes.\n\n[`default_subtitle`]: crate::complex::chapter::default_subtitle"
           }
         }
       },
@@ -7018,21 +7019,21 @@
         "properties": {
           "author": {
             "type": "string",
-            "description": "Comic author name."
+            "description": "Comic author name. Maximum 4096 UTF-8 bytes."
           },
           "description": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Optional description of the comic."
+            "description": "Optional description of the comic. Maximum 4096 UTF-8 bytes."
           },
           "first_chapter_subtitle": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Optional subtitle for the first chapter created alongside the comic."
+            "description": "Optional subtitle for the first chapter created alongside the comic. Maximum 4096 UTF-8 bytes."
           },
           "preset_assignment_roles": {
             "oneOf": [
@@ -7047,7 +7048,7 @@
           },
           "title": {
             "type": "string",
-            "description": "Comic title."
+            "description": "Comic title. Maximum 4096 UTF-8 bytes."
           },
           "workset_id": {
             "type": "string",
@@ -7083,7 +7084,7 @@
         "properties": {
           "content": {
             "type": "string",
-            "description": "Comment body text."
+            "description": "Comment body text. Maximum 4096 UTF-8 bytes."
           },
           "team_id": {
             "type": "string",
@@ -7191,11 +7192,11 @@
         "properties": {
           "description": {
             "type": "string",
-            "description": "Team description text."
+            "description": "Team description text. Maximum 4096 UTF-8 bytes."
           },
           "name": {
             "type": "string",
-            "description": "Team display name."
+            "description": "Team display name. Maximum 4096 UTF-8 bytes."
           }
         }
       },
@@ -7213,18 +7214,19 @@
               "string",
               "null"
             ],
-            "description": "Optional annotation; absent when no comment is provided."
+            "description": "Optional annotation; absent when no comment is provided. Maximum 4096 UTF-8 bytes."
           },
           "source": {
             "type": "string",
-            "description": "Source-language term text."
+            "description": "Source-language term text. Maximum 4096 UTF-8 bytes."
           },
           "targets": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Target-language translations."
+            "description": "Target-language translations. Maximum 4096 UTF-8 bytes per translation.",
+            "maxItems": 16
           },
           "termbase_id": {
             "type": "string",
@@ -7264,11 +7266,11 @@
               "string",
               "null"
             ],
-            "description": "Optional longer description."
+            "description": "Optional longer description. Maximum 4096 UTF-8 bytes."
           },
           "name": {
             "type": "string",
-            "description": "Human-readable name for the new terminology base."
+            "description": "Human-readable name for the new terminology base. Maximum 4096 UTF-8 bytes."
           },
           "team_id": {
             "type": [
@@ -7305,11 +7307,11 @@
               "string",
               "null"
             ],
-            "description": "Optional description for the new workset."
+            "description": "Optional description for the new workset. Maximum 4096 UTF-8 bytes."
           },
           "name": {
             "type": "string",
-            "description": "Display name for the new workset."
+            "description": "Display name for the new workset. Maximum 4096 UTF-8 bytes."
           },
           "team_id": {
             "type": "string",
@@ -11640,7 +11642,7 @@
         "properties": {
           "content": {
             "type": "string",
-            "description": "Raw translation content string."
+            "description": "Translation document. Each translation, revision and note allows 4096 UTF-8 bytes."
           },
           "format": {
             "$ref": "#/components/schemas/ChapterTranslationFormatBody",
@@ -11689,18 +11691,19 @@
               "string",
               "null"
             ],
-            "description": "Optional annotation or usage note."
+            "description": "Optional annotation or usage note. Maximum 4096 UTF-8 bytes."
           },
           "source": {
             "type": "string",
-            "description": "Source-language term or phrase."
+            "description": "Source-language term or phrase. Maximum 4096 UTF-8 bytes."
           },
           "targets": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Target-language translations."
+            "description": "Target-language translations. Maximum 4096 UTF-8 bytes per translation.",
+            "maxItems": 16
           }
         }
       },
@@ -11717,11 +11720,11 @@
               "string",
               "null"
             ],
-            "description": "Optional terminology-base description."
+            "description": "Optional terminology-base description. Maximum 4096 UTF-8 bytes."
           },
           "name": {
             "type": "string",
-            "description": "Display name of the terminology base."
+            "description": "Display name of the terminology base. Maximum 4096 UTF-8 bytes."
           },
           "terms": {
             "type": "array",
@@ -11772,7 +11775,7 @@
         "properties": {
           "note": {
             "type": "string",
-            "description": "Original text, preserved verbatim including empty strings and newlines."
+            "description": "Original text, preserved verbatim including empty strings and newlines. Maximum 4096 UTF-8 bytes."
           },
           "rect": {
             "oneOf": [
@@ -11787,7 +11790,7 @@
           },
           "variant": {
             "type": "string",
-            "description": "Open category, required to contain non-whitespace text."
+            "description": "Open category, required to contain non-whitespace text. Maximum 4096 UTF-8 bytes."
           }
         },
         "additionalProperties": false
@@ -11816,7 +11819,7 @@
           },
           "note": {
             "type": "string",
-            "description": "Original text, including empty strings and whitespace."
+            "description": "Original text, including empty strings and whitespace. Maximum 4096 UTF-8 bytes."
           },
           "rect": {
             "oneOf": [
@@ -11831,7 +11834,7 @@
           },
           "variant": {
             "type": "string",
-            "description": "Nonblank category name."
+            "description": "Nonblank category name. Maximum 4096 UTF-8 bytes."
           }
         },
         "additionalProperties": false
@@ -12845,7 +12848,8 @@
             "items": {
               "$ref": "#/components/schemas/IssueBody"
             },
-            "description": "Array order determines the zero-based issue index."
+            "description": "Array order determines the zero-based issue index.",
+            "maxItems": 100
           },
           "page_artwork_id": {
             "type": "string",
@@ -13203,7 +13207,7 @@
                       "string",
                       "null"
                     ],
-                    "description": "Replacement proofread text."
+                    "description": "Replacement proofread text. Maximum 4096 UTF-8 bytes."
                   }
                 },
                 "additionalProperties": false
@@ -13268,7 +13272,7 @@
                 "properties": {
                   "translated_text": {
                     "type": "string",
-                    "description": "Replacement translated text."
+                    "description": "Replacement translated text. Maximum 4096 UTF-8 bytes."
                   }
                 },
                 "additionalProperties": false
@@ -13305,7 +13309,8 @@
             "items": {
               "type": "string"
             },
-            "description": "Ordered, unique strings. An empty array clears the tags.",
+            "description": "Ordered, unique strings. An empty array clears the tags. Maximum 64 UTF-8 bytes per tag.",
+            "maxItems": 16,
             "uniqueItems": true
           }
         }
@@ -13322,7 +13327,8 @@
             "items": {
               "type": "string"
             },
-            "description": "Ordered, unique strings. An empty array clears the tags.",
+            "description": "Ordered, unique strings. An empty array clears the tags. Maximum 64 UTF-8 bytes per tag.",
+            "maxItems": 16,
             "uniqueItems": true
           }
         }
@@ -13343,7 +13349,7 @@
           },
           "nickname": {
             "type": "string",
-            "description": "Display name for the user."
+            "description": "Display name for the user. Maximum 4096 UTF-8 bytes."
           },
           "password": {
             "type": "string",
@@ -13385,7 +13391,7 @@
         "properties": {
           "from": {
             "type": "string",
-            "description": "Current category name."
+            "description": "Current category name. Maximum 4096 UTF-8 bytes."
           },
           "review_key": {
             "type": "string",
@@ -13397,7 +13403,7 @@
           },
           "to": {
             "type": "string",
-            "description": "New category name."
+            "description": "New category name. Maximum 4096 UTF-8 bytes."
           }
         },
         "additionalProperties": false
@@ -13460,7 +13466,8 @@
             "items": {
               "$ref": "#/components/schemas/IssueEditEntryBody"
             },
-            "description": "Final ordered contents; empty clears the page."
+            "description": "Final ordered contents; empty clears the page.",
+            "maxItems": 100
           },
           "review_key": {
             "type": "string",
@@ -13855,14 +13862,14 @@
                   "string",
                   "null"
                 ],
-                "description": "Initial communication between translators and proofreaders."
+                "description": "Initial communication between translators and proofreaders. Maximum 4096 UTF-8 bytes."
               },
               "typography_note": {
                 "type": [
                   "string",
                   "null"
                 ],
-                "description": "Initial text annotation delivered to typesetters."
+                "description": "Initial text annotation delivered to typesetters. Maximum 4096 UTF-8 bytes."
               }
             }
           },
@@ -13946,7 +13953,7 @@
                 "oneOf": [
                   {
                     "$ref": "#/components/schemas/PatchInput_String",
-                    "description": "Three-state translator and proofreader communication patch."
+                    "description": "Three-state translator and proofreader communication patch. Maximum 4096 UTF-8 bytes."
                   },
                   {
                     "type": "null"
@@ -13957,7 +13964,7 @@
                 "oneOf": [
                   {
                     "$ref": "#/components/schemas/PatchInput_String",
-                    "description": "Three-state typesetting annotation patch."
+                    "description": "Three-state typesetting annotation patch. Maximum 4096 UTF-8 bytes."
                   },
                   {
                     "type": "null"
@@ -14104,7 +14111,7 @@
               "string",
               "null"
             ],
-            "description": "Replacement proofread text."
+            "description": "Replacement proofread text. Maximum 4096 UTF-8 bytes."
           }
         },
         "additionalProperties": false
@@ -14127,11 +14134,11 @@
         "properties": {
           "origin": {
             "type": "string",
-            "description": "Literal text selected in the original value."
+            "description": "Literal text selected in the original value. Maximum 4096 UTF-8 bytes."
           },
           "target": {
             "type": "string",
-            "description": "Literal text inserted for each selected match."
+            "description": "Literal text inserted for each selected match. Maximum 4096 UTF-8 bytes."
           }
         },
         "additionalProperties": false
@@ -14167,7 +14174,7 @@
         "properties": {
           "translated_text": {
             "type": "string",
-            "description": "Replacement translated text."
+            "description": "Replacement translated text. Maximum 4096 UTF-8 bytes."
           }
         },
         "additionalProperties": false
@@ -14281,7 +14288,7 @@
         "properties": {
           "content": {
             "type": "string",
-            "description": "Updated announcement body content."
+            "description": "Updated announcement body content. Maximum 4096 UTF-8 bytes."
           },
           "id": {
             "type": "string",
@@ -14289,7 +14296,7 @@
           },
           "title": {
             "type": "string",
-            "description": "Updated announcement title."
+            "description": "Updated announcement title. Maximum 4096 UTF-8 bytes."
           }
         }
       },
@@ -14332,7 +14339,7 @@
               "string",
               "null"
             ],
-            "description": "New display subtitle; `None` leaves the current value unchanged."
+            "description": "New display subtitle; `None` leaves the current value unchanged. Maximum 4096 UTF-8 bytes."
           }
         }
       },
@@ -14370,14 +14377,14 @@
         "properties": {
           "author": {
             "type": "string",
-            "description": "Updated author name."
+            "description": "Updated author name. Maximum 4096 UTF-8 bytes."
           },
           "description": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Updated description."
+            "description": "Updated description. Maximum 4096 UTF-8 bytes."
           },
           "id": {
             "type": "string",
@@ -14385,7 +14392,7 @@
           },
           "title": {
             "type": "string",
-            "description": "Updated comic title."
+            "description": "Updated comic title. Maximum 4096 UTF-8 bytes."
           }
         }
       },
@@ -14436,7 +14443,7 @@
         "properties": {
           "description": {
             "type": "string",
-            "description": "Updated team description text."
+            "description": "Updated team description text. Maximum 4096 UTF-8 bytes."
           },
           "id": {
             "type": "string",
@@ -14444,7 +14451,7 @@
           },
           "name": {
             "type": "string",
-            "description": "Updated team display name."
+            "description": "Updated team display name. Maximum 4096 UTF-8 bytes."
           }
         }
       },
@@ -14462,7 +14469,7 @@
               "string",
               "null"
             ],
-            "description": "Optional updated annotation; absent when no comment is provided."
+            "description": "Optional updated annotation; absent when no comment is provided. Maximum 4096 UTF-8 bytes."
           },
           "id": {
             "type": "string",
@@ -14470,14 +14477,15 @@
           },
           "source": {
             "type": "string",
-            "description": "Updated source-language term text."
+            "description": "Updated source-language term text. Maximum 4096 UTF-8 bytes."
           },
           "targets": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Updated target-language translations."
+            "description": "Updated target-language translations. Maximum 4096 UTF-8 bytes per translation.",
+            "maxItems": 16
           }
         }
       },
@@ -14494,7 +14502,7 @@
               "string",
               "null"
             ],
-            "description": "Updated description for the terminology base."
+            "description": "Updated description for the terminology base. Maximum 4096 UTF-8 bytes."
           },
           "id": {
             "type": "string",
@@ -14502,7 +14510,7 @@
           },
           "name": {
             "type": "string",
-            "description": "Updated human-readable name for the terminology base."
+            "description": "Updated human-readable name for the terminology base. Maximum 4096 UTF-8 bytes."
           }
         }
       },
@@ -14521,7 +14529,7 @@
           },
           "nickname": {
             "type": "string",
-            "description": "Updated display nickname."
+            "description": "Updated display nickname. Maximum 4096 UTF-8 bytes."
           },
           "qid": {
             "type": "string",
@@ -14560,7 +14568,7 @@
               "string",
               "null"
             ],
-            "description": "Updated workset description."
+            "description": "Updated workset description. Maximum 4096 UTF-8 bytes."
           },
           "id": {
             "type": "string",
@@ -14568,7 +14576,7 @@
           },
           "name": {
             "type": "string",
-            "description": "Updated workset display name."
+            "description": "Updated workset display name. Maximum 4096 UTF-8 bytes."
           }
         }
       },
