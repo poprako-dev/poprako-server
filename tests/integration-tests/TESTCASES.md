@@ -94,7 +94,7 @@ block. Every current module exports `IMPLEMENTED = true`.
   chapter roles never contain ADMIN.
 - E1.4e: an ordinary assignee cannot add ADMIN through a self-update (422/code 2).
 - E1.4g: assignment listing rejects ADMIN filters (422/code 2).
-- E1.workload: member list and detail agree on busy status, idle members are distinguishable, and the unfinished
+- E1.workload: the member list embeds both user and working_state. The list and detail agree on busy status, idle members are distinguishable, and the unfinished
   participation list identifies the assigned comic, chapter, role, and timestamp. Detail omits workload by default.
 - E2 and E3 verify that accepting an assignment invitation makes the member busy and that an administrator removing the
   member's last assignment returns the member to idle.

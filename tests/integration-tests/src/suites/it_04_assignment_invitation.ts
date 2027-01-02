@@ -96,11 +96,12 @@ export async function runIt04Module(ctx: RunCtx): Promise<void> {
     }
 
     // E1.workload: team list, member detail, and unfinished participation agree.
-    const teamMembers = await listTeamMembers(ctx.sadmin, ctx.ids.defaultTeamId, "&incl=working_state");
+    const teamMembers = await listTeamMembers(ctx.sadmin, ctx.ids.defaultTeamId, "&incl=user&incl=working_state");
 
     const translatorMember = teamMembers.find((member) => member.user_id === trans01.userId);
 
     assert.ok(translatorMember);
+    assert.equal(translatorMember.user?.id, trans01.userId);
     assert.equal(translatorMember.working_state, "busy");
     assert.equal(teamMembers.find((member) => member.user_id === proof02.userId)?.working_state, "idle");
 
