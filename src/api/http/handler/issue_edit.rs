@@ -220,7 +220,7 @@ pub async fn save_infos(
             token,
             id,
             save_id,
-            instr.into(),
+            instr.try_into()?,
         )
         .await?.accept_into(StatusCode::OK),
     )

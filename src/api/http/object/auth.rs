@@ -19,7 +19,7 @@ use crate::data::val::auth::{LoginAuthVal, RegisterAuthVal};
 pub struct RegisterAuthBody {
     /// Unique user identifier for authentication.
     pub qid: String,
-    /// Display name for the user.
+    /// Display name for the user. Maximum 4096 UTF-8 bytes.
     pub nickname: String,
 
     /// User password.

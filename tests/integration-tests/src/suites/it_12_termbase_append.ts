@@ -93,6 +93,10 @@ export async function verifyTermbaseAppend(api: ApiClient, reader: ApiClient, te
             { source: "Valid", targets: ["A"] },
             { source: " ", targets: ["B"] },
         ],
+        [{ source: "Too many", targets: Array.from({ length: 17 }, (_, i) => String(i)) }],
+        [{ source: "Append Source", targets: Array.from({ length: 16 }, (_, i) => String(i)) }],
+        [{ source: "Append Source", targets: ["Preferred"], comment: "x".repeat(4096) }],
+        [{ source: "Too long", targets: ["字".repeat(1366)] }],
         Array.from({ length: 201 }, (_, index) => ({ source: `Over capacity ${index}`, targets: ["T"] })),
     ]) {
         expectError(await api.post<ErrorBody>(`${path}/append`, { terms }), 422, 2);

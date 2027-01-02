@@ -27,6 +27,7 @@ use crate::part::repo::oper::member_invitation::{
 use crate::part::repo::oper::user::{CreateUser, GetUserCredential};
 use crate::part::repo::user::UserRepo;
 use crate::result::{BaseError, BaseRest, ExpectedVariant};
+use crate::value::content_limit::ensure_text_bounded;
 
 /// Registers a new user using an invitation code.
 ///
@@ -64,6 +65,8 @@ where
     A: TokenAuth + Sync,
     B: EventBus + Send + Sync,
 {
+    ensure_text_bounded([Some(instr.nickname.as_str())])?;
+
     let (user_id, team_id, invitor_id, invitee_qid) = nucl
         .coord(async move |context| {
             //

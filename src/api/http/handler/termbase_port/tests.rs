@@ -40,7 +40,12 @@ fn native_export_wire_deserializes_as_import_instr() {
 
     let json = serde_json::to_value(export_termbase_val).unwrap();
 
-    let instr = serde_json::from_value::<ImportTermbaseBody>(json).unwrap();
+    let body = serde_json::from_value::<ImportTermbaseBody>(json).unwrap();
+
+    let instr =
+        crate::data::instr::termbase_port::ImportTermbaseInstr::try_from(body)
+            .map_err(|error| error.to_string())
+            .unwrap();
 
     assert_eq!(instr.name, "Glossary");
 
@@ -70,5 +75,26 @@ fn append_wire_accepts_only_strict_terms_documents() {
         serde_json::json!({"terms": [{"source": "S", "targets": "T"}]}),
     ] {
         assert!(serde_json::from_value::<AppendTermbaseBody>(value).is_err());
+    }
+}
+
+#[test]
+fn import_rejects_overflow_without_accepting_a_partial_batch() {
+    use crate::data::instr::termbase_port::ImportTermbaseInstr;
+    use crate::value::termbase::TERMBASE_TERM_LIMIT;
+
+    let term = serde_json::json!({"source": "S", "targets": ["T"]});
+
+    for count in [TERMBASE_TERM_LIMIT, TERMBASE_TERM_LIMIT + 1] {
+        let terms = vec![term.clone(); count];
+
+        let json = serde_json::json!({"name":"Glossary","terms":terms});
+
+        let body = serde_json::from_value::<ImportTermbaseBody>(json).unwrap();
+
+        assert_eq!(
+            ImportTermbaseInstr::try_from(body).is_ok(),
+            count == TERMBASE_TERM_LIMIT
+        );
     }
 }

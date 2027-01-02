@@ -13,6 +13,8 @@ use poprako_obj_dept::ObjDeptView;
 use poprako_obj_dept::key::ObjKind as _;
 use poprako_obj_dept::model::meta::ObjMeta;
 use poprako_obj_dept::oper::ListObjMetas;
+use poprako_util::LimitExceeded;
+use poprako_util::container::bounded_vector::BoundedVector;
 
 use crate::complex::chapter_port::export_translation as chapter_translation_export_complex;
 use crate::data::val::chapter_port::{
@@ -196,7 +198,7 @@ where
         obj_metas,
     };
 
-    let val = make_export_val(snapshot, with_raw_ident);
+    let val = make_export_val(snapshot, with_raw_ident)?;
 
     persist_export_record(
         (nucl, repo),
@@ -214,7 +216,7 @@ where
 fn make_export_val(
     snapshot: ChapterExportSnapshot<'_>,
     with_raw_ident: bool,
-) -> ExportChapterTranslationsVal {
+) -> BaseRest<ExportChapterTranslationsVal> {
     //
     let ChapterExportSnapshot {
         chapter_info,
@@ -259,17 +261,19 @@ fn make_export_val(
             .push(unit_info);
     }
 
-    let poprako = comic_title.map(|comic_title| {
-        //
-        make_native_document(
-            chapter_info,
-            comic_title,
-            page_source_infos,
-            &units_by_page_source_id,
-        )
-    });
+    let poprako = comic_title
+        .map(|comic_title| {
+            //
+            make_native_document(
+                chapter_info,
+                comic_title,
+                page_source_infos,
+                &units_by_page_source_id,
+            )
+        })
+        .transpose()?;
 
-    ExportChapterTranslationsVal {
+    accept!(ExportChapterTranslationsVal {
         label_plus: obj_metas.map(|metas| {
             //
             let ext_by_page_source_id = metas
@@ -288,7 +292,7 @@ fn make_export_val(
         }),
         poprako,
         raw_idents,
-    }
+    })
 }
 
 // Persists a completed export and conditionally starts typesetting/redraw in one transaction.
@@ -355,29 +359,34 @@ fn make_native_document(
     comic_title: String,
     page_source_infos: &[PageSourceInfo],
     units_by_page_source_id: &HashMap<String, Vec<UnitInfo>>,
-) -> ChapterTranslationPortView {
+) -> BaseRest<ChapterTranslationPortView> {
     //
-    let page_source_documents = page_source_infos
-        .iter()
-        .map(|page_source_info| {
-            //
-            let unit_documents = units_by_page_source_id
-                .get(page_source_info.id.as_str())
-                .map_or(&[][..], Vec::as_slice)
-                .iter()
-                .enumerate()
-                .map(|(index, unit_info)| {
-                    make_unit_export(page_source_info, index, unit_info)
-                })
-                .collect();
+    let mut page_source_documents = BoundedVector::new();
 
-            PageSourceTranslationDocument {
-                page_id: page_source_info.id.clone(),
-                page_index: page_source_info.index,
-                units: unit_documents,
-            }
-        })
-        .collect();
+    for page_source_info in page_source_infos {
+        //
+        let units = units_by_page_source_id
+            .get(page_source_info.id.as_str())
+            .map_or(&[][..], Vec::as_slice)
+            .iter()
+            .enumerate()
+            .map(|(index, unit_info)| {
+                make_unit_export(page_source_info, index, unit_info)
+            });
+
+        let units =
+            BoundedVector::try_from_iter(units).map_err(export_limit_error)?;
+
+        let page = PageSourceTranslationDocument {
+            page_id: page_source_info.id.clone(),
+            page_index: page_source_info.index,
+            units,
+        };
+
+        page_source_documents
+            .try_push(page)
+            .map_err(export_limit_error)?;
+    }
 
     let document = ChapterTranslationDocument {
         chapter_id: chapter_info.id.clone(),
@@ -388,7 +397,7 @@ fn make_native_document(
         pages: page_source_documents,
     };
 
-    document.into()
+    accept!(document.into())
 }
 
 // Builds a [`UnitTranslationDocument`] from page and unit info.
@@ -426,4 +435,13 @@ fn non_empty(text: &str) -> Option<String> {
     }
 
     Some(text.to_string())
+}
+
+// Persisted chapter data must fit the native exchange format.
+fn export_limit_error(_: LimitExceeded) -> BaseError {
+    //
+    unrecoverable_error! {
+        message: "Chapter exceeds native export limits".into();
+        "chapter exceeds native export limits",
+    }
 }

@@ -47,7 +47,7 @@ pub async fn create(
     Ok(term_usecase::create::<_, RdbContext<ReptRead>, RdbRepo>(
         (harn.nucl().rept_read(), harn.repo()),
         user_token,
-        instr.into(),
+        instr.try_into()?,
     )
     .await?
     .accept_into(StatusCode::CREATED))
@@ -148,7 +148,7 @@ pub async fn update_info(
     term_usecase::update_info::<_, RdbContext<ReptRead>, RdbRepo>(
         (harn.nucl().rept_read(), harn.repo()),
         user_token,
-        instr.into(),
+        instr.try_into()?,
     )
     .await?;
 

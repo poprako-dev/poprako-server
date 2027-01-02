@@ -6,13 +6,18 @@
 //! response types.
 use std::collections::{HashMap, HashSet};
 
+use poprako_util::container::bounded_vector::BoundedVector;
 use poprako_util::i18n::{trl, trl_kv};
 
 use crate::model::shared::unit::{UnitCoord, UnitRevision, UnitTranslation};
 use crate::model::write::unit::{UnitEdit, UnitTextTransform, UnitTransform};
 use crate::result::{BaseError, BaseRest, ExpectedVariant};
 use crate::util::Patch;
-use crate::value::unit::{MAX_UNIT_TRANSFORM_COUNT, UnitTextPart};
+use crate::value::content_limit;
+use crate::value::unit::{
+    MAX_UNIT_EDIT_COUNT, MAX_UNIT_LITERAL_COUNT, MAX_UNIT_TRANSFORM_COUNT,
+    UnitTextPart,
+};
 
 /// Input parameters for listing visible Units under one source page.
 #[derive(Debug)]
@@ -61,8 +66,14 @@ impl UnitTextTransformInstr {
         }
 
         accept!(UnitTextTransform {
-            origin: self.origin,
-            target: self.target,
+            origin: self
+                .origin
+                .try_into()
+                .map_err(|_| content_limit::exceeded("error-text-limit"))?,
+            target: self
+                .target
+                .try_into()
+                .map_err(|_| content_limit::exceeded("error-text-limit"))?,
         })
     }
 }
@@ -83,7 +94,7 @@ impl UnitTransformInstr {
             return Err(invalid_unit_transform("empty_unit_id"));
         }
 
-        if !(1..=20).contains(&self.transforms.len()) {
+        if !(1..=MAX_UNIT_LITERAL_COUNT).contains(&self.transforms.len()) {
             return Err(invalid_unit_transform("transform_count"));
         }
 
@@ -104,7 +115,9 @@ impl UnitTransformInstr {
 
         accept!(UnitTransform {
             unit_id: self.unit_id,
-            transforms,
+            transforms: transforms
+                .try_into()
+                .map_err(|_| invalid_unit_transform("transform_count"))?,
         })
     }
 }
@@ -120,7 +133,7 @@ pub struct TransformChapterUnitsInstr {
 /// Converts transport Unit transforms into validated write models.
 pub fn into_unit_transforms(
     units: Vec<UnitTransformInstr>,
-) -> BaseRest<Vec<UnitTransform>> {
+) -> BaseRest<BoundedVector<UnitTransform, MAX_UNIT_TRANSFORM_COUNT>> {
     //
     if !(1..=MAX_UNIT_TRANSFORM_COUNT).contains(&units.len()) {
         //
@@ -150,7 +163,9 @@ pub fn into_unit_transforms(
     units
         .into_iter()
         .map(UnitTransformInstr::into_model)
-        .collect()
+        .collect::<BaseRest<Vec<_>>>()?
+        .try_into()
+        .map_err(|_| invalid_unit_transform("unit_count"))
 }
 
 /// One transport-facing Unit edit.
@@ -269,6 +284,17 @@ impl UnitEditInstr {
                 revision,
             } => {
                 //
+                content_limit::ensure_text_bounded([
+                    typography_note.as_deref(),
+                    translation_note.as_deref(),
+                    translation
+                        .as_ref()
+                        .map(|item| item.translated_text.as_str()),
+                    revision
+                        .as_ref()
+                        .and_then(|item| item.proofread_text.as_deref()),
+                ])?;
+
                 let id = resolve_id(local_id, local_id_map)?;
 
                 let next_id = next_id
@@ -311,6 +337,15 @@ impl UnitEditInstr {
                 revision,
             } => {
                 //
+                content_limit::ensure_text_bounded([
+                    assigned(&typography_note).map(String::as_str),
+                    assigned(&translation_note).map(String::as_str),
+                    assigned(&translation)
+                        .map(|item| item.translated_text.as_str()),
+                    assigned(&revision)
+                        .and_then(|item| item.proofread_text.as_deref()),
+                ])?;
+
                 let id = resolve_id(id, local_id_map)?;
 
                 let next_id = resolve_patch_id(next_id, local_id_map)?;
@@ -353,6 +388,24 @@ pub fn into_unit_edits<F>(
 where
     F: FnMut(&str) -> String,
 {
+    let count = edits.len();
+
+    let edits = BoundedVector::<_, MAX_UNIT_EDIT_COUNT>::try_from(edits)
+        .map_err(|_| {
+            //
+            let args = HashMap::from([
+                ("min_count".into(), 1_usize.into()),
+                ("max_count".into(), MAX_UNIT_EDIT_COUNT.into()),
+            ]);
+
+            expected_error! {
+                ExpectedVariant::Args,
+                message: trl_kv("error-invalid-unit-edit-count", &args);
+                edit_count = count,
+                "unit edit count is invalid",
+            }
+        })?;
+
     let mut local_id_map = HashMap::new();
 
     for edit in &edits {
@@ -439,5 +492,16 @@ fn resolve_patch_id(
         }),
 
         Patch::Skip => accept!(Patch::Skip),
+    }
+}
+
+// Borrow only explicit assignments when checking text limits.
+const fn assigned<T>(patch: &Patch<T>) -> Option<&T> {
+    //
+    match patch {
+        //
+        Patch::Assign { value } => Some(value),
+
+        Patch::Skip | Patch::Clear => None,
     }
 }

@@ -3,6 +3,9 @@ use serde::Deserialize;
 #[cfg(feature = "swagger")]
 use utoipa::ToSchema;
 
+/// Maximum simultaneous literal replacements per Unit.
+pub const MAX_UNIT_LITERAL_COUNT: usize = 20;
+
 /// Maximum number of Unit edits accepted in one request.
 pub const MAX_UNIT_EDIT_COUNT: usize = 100;
 

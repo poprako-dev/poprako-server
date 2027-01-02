@@ -100,6 +100,9 @@ export async function runIt09Module(ctx: RunCtx): Promise<void> {
     const memberPath = `/api/v1/members/${defaultMemberId}`;
     const memberTags = `${memberPath}/tags`;
     const tags = ["日语", "A,B", "a,b"];
+    const fullTags = Array.from({ length: 16 }, (_, index) => "字".repeat(21) + index.toString(16));
+    const invalidTags = [[...fullTags, "extra"], ["字".repeat(21) + "ab"]];
+    expectNoContent(await trans01.api.put<null>(memberTags, { tags: fullTags }));
     const duplicate = { tags: ["new", "other", "new"] };
     expectNoContent(await trans01.api.put<null>(memberTags, { tags }));
     expectError(await ctx.sadmin.put<ErrorBody>(memberTags, { tags: [] }), 403, 4);
@@ -109,6 +112,9 @@ export async function runIt09Module(ctx: RunCtx): Promise<void> {
     const readTags = async () =>
         expectSuccessData<MemberInfoView>(await ctx.sadmin.get(`${memberPath}?incl=tags`), 200).tags;
     assert.deepEqual(await readTags(), tags);
+    for (const invalid of invalidTags) {
+        expectError(await trans01.api.put<ErrorBody>(memberTags, { tags: invalid }), 422, 2);
+    }
     expectError(await trans01.api.put<ErrorBody>(memberTags, duplicate), 422, 2);
     assert.deepEqual(await readTags(), tags);
     const mine = await listMyMembers(trans01.api, "&incl=tags");
@@ -179,6 +185,9 @@ export async function runIt09Module(ctx: RunCtx): Promise<void> {
     const readComicTags = async () =>
         expectSuccessData<ComicInfoView>(await trans01.api.get(`${comicPath}?incl=tags`), 200).tags;
     assert.deepEqual(await readComicTags(), tags);
+    for (const invalid of invalidTags) {
+        expectError(await ctx.sadmin.put<ErrorBody>(comicTags, { tags: invalid }), 422, 2);
+    }
     expectError(await ctx.sadmin.put<ErrorBody>(comicTags, duplicate), 422, 2);
     assert.deepEqual(await readComicTags(), tags);
     const comics = expectSuccessData<ListComicInfosVal>(

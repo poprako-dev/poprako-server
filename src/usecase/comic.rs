@@ -56,6 +56,7 @@ use crate::usecase::internal::chapter_creation as chapter_creation_usecase;
 use crate::usecase::internal::member::MemberLoader;
 use crate::usecase::internal::util::LoadMode;
 use crate::usecase::internal::view::comic_info_view;
+use crate::value::content_limit::ensure_text_bounded;
 
 /// Creates a comic with its first chapter and optional worker assignment.
 #[instrument(
@@ -81,6 +82,13 @@ where
         + Send
         + Sync,
 {
+    ensure_text_bounded([
+        Some(instr.title.as_str()),
+        Some(instr.author.as_str()),
+        instr.description.as_deref(),
+        instr.first_chapter_subtitle.as_deref(),
+    ])?;
+
     use crate::complex::comic::perm as comic_perm_complex;
 
     let member_info = MemberLoader::load_info_from_workset(
@@ -211,6 +219,12 @@ where
     C: Context,
     R: ComicRepo<C> + TeamRepo<C> + MemberRepo<C> + Sync,
 {
+    ensure_text_bounded([
+        Some(instr.title.as_str()),
+        Some(instr.author.as_str()),
+        instr.description.as_deref(),
+    ])?;
+
     use crate::complex::comic::perm as comic_perm_complex;
 
     let member_info = MemberLoader::load_info_from_comic(

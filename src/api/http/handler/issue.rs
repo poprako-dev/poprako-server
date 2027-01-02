@@ -45,7 +45,7 @@ pub async fn import_issue(
             (harn.nucl().rept_read(), harn.repo()),
             token,
             chapter_id,
-            instr.into(),
+            instr.try_into()?,
         )
         .await?
         .accept_into(StatusCode::OK),

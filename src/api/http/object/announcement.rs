@@ -56,9 +56,9 @@ pub struct CreateAnnouncementBody {
     /// Target team identifier.
     pub team_id: String,
 
-    /// Announcement title.
+    /// Announcement title. Maximum 4096 UTF-8 bytes.
     pub title: String,
-    /// Announcement body content.
+    /// Announcement body content. Maximum 4096 UTF-8 bytes.
     pub content: String,
 }
 
@@ -80,9 +80,9 @@ pub struct UpdateAnnouncementInfoBody {
     /// Announcement identifier to update.
     pub id: String,
 
-    /// Updated announcement title.
+    /// Updated announcement title. Maximum 4096 UTF-8 bytes.
     pub title: String,
-    /// Updated announcement body content.
+    /// Updated announcement body content. Maximum 4096 UTF-8 bytes.
     pub content: String,
 }
 

@@ -229,7 +229,7 @@ pub async fn alloc_chapter_page_sources(
             &harn.config().image,
         ),
         user_token,
-        instr.into(),
+        instr.try_into()?,
     )
     .await?
     .accept_into(StatusCode::OK))

@@ -371,7 +371,7 @@ pub async fn put_tags(
         (harn.nucl().rept_read(), harn.repo()),
         user_token,
         member_id,
-        body.into(),
+        body.try_into()?,
     )
     .await?;
 

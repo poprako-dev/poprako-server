@@ -180,7 +180,7 @@ pub struct ImportChapterTranslationBody {
     /// Text fields written by this import.
     pub target: ChapterTranslationImportTargetBody,
 
-    /// Raw translation content string.
+    /// Translation document. Each translation, revision and note allows 4096 UTF-8 bytes.
     pub content: String,
 }
 

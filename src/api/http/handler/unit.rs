@@ -6,22 +6,25 @@ use tracing::instrument;
 #[cfg(feature = "swagger")]
 use crate::api::http::result::HttpBody;
 
+use crate::api::http::object::decoded_batch::DecodedBatch;
 use crate::api::http::object::unit::{
     ListPageSourceUnitInfosBody, ListPageSourceUnitInfosPayload,
-    SavePageSourceUnitEditsBody, SavePageSourceUnitEditsPayload,
-    SearchChapterUnitInfosBody, TransformChapterUnitsBody, UnitEditBody,
-    UnitInfoObj, UnitSaveQuery, UnitSearchQuery,
+    SavePageSourceUnitEditsPayload, SearchChapterUnitInfosBody,
+    TransformChapterUnitsBody, UnitEditBody, UnitInfoObj, UnitSaveQuery,
+    UnitSearchQuery,
 };
 use crate::api::http::result::{
     AcceptInto as _, HttpNoContent, HttpResult, no_content,
 };
 use crate::api::http::state::AppHarn;
+use crate::data::instr::unit::SavePageSourceUnitEditsInstr;
 use crate::model::shared::user::UserToken;
 use crate::part::nucl::{ReptRead, Serial};
 use crate::part_impl::repo::RdbRepo;
 use crate::shared::RdbContext;
 use crate::usecase::unit as unit_usecase;
 use crate::usecase::unit::transform as unit_transform_usecase;
+use crate::value::unit::MAX_UNIT_EDIT_COUNT;
 
 /// `GET /api/v1/page-sources/{page_source_id}/units` — list units under a page.
 #[cfg_attr(feature = "swagger", utoipa::path(
@@ -123,12 +126,15 @@ pub async fn save_infos(
     Path(page_source_id): Path<String>,
     Extension(user_token): Extension<UserToken>,
     Query(query): Query<UnitSaveQuery>,
-    Json(edits): Json<Vec<UnitEditBody>>,
+    Json(edits): Json<DecodedBatch<UnitEditBody, MAX_UNIT_EDIT_COUNT>>,
 ) -> HttpResult<SavePageSourceUnitEditsPayload> {
     //
-    let instr = SavePageSourceUnitEditsBody {
+    let instr = SavePageSourceUnitEditsInstr {
         page_source_id,
-        edits,
+        edits: edits
+            .into_items("error-invalid-unit-edit-count")?
+            .map(Into::into)
+            .collect(),
         save_id: query.save_id,
     };
 
@@ -136,7 +142,7 @@ pub async fn save_infos(
         unit_usecase::save_edits::<_, RdbContext<Serial>, RdbRepo, _>(
             (harn.nucl().serial(), harn.repo(), harn.cache()),
             user_token,
-            instr.into(),
+            instr,
         )
         .await?
         .accept_into(StatusCode::OK),
@@ -170,7 +176,7 @@ pub async fn transform(
         (harn.nucl().serial(), harn.repo()),
         user_token,
         chapter_id,
-        instr.into(),
+        instr.try_into()?,
     )
     .await?;
 

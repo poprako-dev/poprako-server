@@ -18,6 +18,8 @@ pub mod comic;
 pub mod comic_archive;
 /// Comment value types.
 pub mod comment;
+/// User-authored text and collection limits.
+pub mod content_limit;
 /// Image content identity value types.
 pub mod image;
 /// Include declarations for repo queries.

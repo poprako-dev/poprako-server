@@ -51,7 +51,7 @@ pub struct UpdateUserInfoBody {
 
     /// Updated qualified identifier for login.
     pub qid: String,
-    /// Updated display nickname.
+    /// Updated display nickname. Maximum 4096 UTF-8 bytes.
     pub nickname: String,
 }
 

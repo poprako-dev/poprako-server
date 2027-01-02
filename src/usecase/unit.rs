@@ -16,6 +16,7 @@ use poprako_orchestra::{AtLeast, Context, Nucl, OperRun as _, OperStep as _};
 use tracing::instrument;
 use uuid::Uuid;
 
+use poprako_util::container::bounded_vector::BoundedVector;
 use poprako_util::i18n::trl_kv;
 
 use crate::complex::unit::perm as unit_perm_complex;
@@ -202,24 +203,30 @@ where
             .step_on(repo, context)
             .await?;
 
-            if search_ids.len() > MAX_UNIT_SEARCH_MATCH_COUNT {
-                //
-                let args = HashMap::from([(
-                    "match_limit".into(),
-                    MAX_UNIT_SEARCH_MATCH_COUNT.into(),
-                )]);
+            let match_count = search_ids.len();
 
-                let error_message =
-                    trl_kv("error-unit-search-too-many-matches", &args);
+            let search_ids =
+                BoundedVector::<_, MAX_UNIT_SEARCH_MATCH_COUNT>::try_from(
+                    search_ids,
+                )
+                .map_err(|_| {
+                    //
+                    let args = HashMap::from([(
+                        "match_limit".into(),
+                        MAX_UNIT_SEARCH_MATCH_COUNT.into(),
+                    )]);
 
-                return Err(expected_error! {
-                    ExpectedVariant::Args,
-                    message: error_message;
-                    match_count = search_ids.len(),
-                    match_limit = MAX_UNIT_SEARCH_MATCH_COUNT,
-                    "too many Unit search matches",
-                });
-            }
+                    let error_message =
+                        trl_kv("error-unit-search-too-many-matches", &args);
+
+                    expected_error! {
+                        ExpectedVariant::Args,
+                        message: error_message;
+                        match_count,
+                        match_limit = MAX_UNIT_SEARCH_MATCH_COUNT,
+                        "too many Unit search matches",
+                    }
+                })?;
 
             let search_id_refs =
                 search_ids.iter().map(String::as_str).collect::<Vec<_>>();

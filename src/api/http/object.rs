@@ -1,4 +1,5 @@
 //! HTTP wire objects for request bodies and response payloads.
+
 /// Wire objects for the `announcement` domain.
 pub mod announcement;
 /// Wire objects for the `assignment` domain.
@@ -21,6 +22,8 @@ pub mod comic_archive;
 pub mod comic_list;
 /// Wire objects for the `comment` domain.
 pub mod comment;
+/// Bounded batch decoding for HTTP requests.
+pub mod decoded_batch;
 /// Wire objects for the `issue` domain.
 pub mod issue;
 /// Wire objects for the `issue_edit` domain.

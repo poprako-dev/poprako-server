@@ -10,6 +10,7 @@ use crate::model::read::proj::page_artwork::PageArtworkInfo;
 use crate::model::shared::issue::IssueRect;
 use crate::model::write::issue_import::PageIssueImport;
 use crate::result::{BaseError, BaseRest, ExpectedVariant};
+use crate::value::content_limit;
 
 /// Constructs one localized issue validation or permission error.
 pub fn error(variant: ExpectedVariant, key: &str) -> BaseError {
@@ -62,7 +63,17 @@ pub fn ensure_import_issue(
         }
 
         //
+        if page.issues.len() > content_limit::PAGE_ISSUE_COUNT {
+            return Err(content_limit::exceeded("error-page-issue-limit"));
+        }
+
         for issue in &page.issues {
+            //
+            content_limit::ensure_text_bounded([
+                Some(issue.variant.as_str()),
+                Some(issue.note.as_str()),
+            ])?;
+
             //
             if issue.trimmed_variant().is_empty() {
                 return Err(error(ExpectedVariant::Args, "error-issue-input"));

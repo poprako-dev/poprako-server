@@ -245,3 +245,24 @@ fn parse_poprako_rejects_duplicate_page_source_indexes() {
         chapter_translation_import_complex::parse_poprako(content).is_err()
     );
 }
+
+#[test]
+fn label_plus_limits_text_and_typography_note_independently() {
+    let header = concat!(
+        "1,0\n-\n框内\n框外\n-\nnote\n",
+        ">>>>>>>>[000.jpg]<<<<<<<<\n",
+        "----------------[1]----------------[0.1,0.2,1]\n",
+    );
+
+    let full = "字".repeat(1365) + "a";
+
+    assert!(
+        parse_label_plus(&format!("{header}{full}\n\n###{full}###")).is_ok()
+    );
+
+    assert!(parse_label_plus(&format!("{header}{full}x")).is_err());
+
+    assert!(
+        parse_label_plus(&format!("{header}text\n\n###{full}x###")).is_err()
+    );
+}

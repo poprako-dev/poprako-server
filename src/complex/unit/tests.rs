@@ -90,10 +90,12 @@ fn transform(pairs: &[(&str, &str)]) -> UnitTransform {
         transforms: pairs
             .iter()
             .map(|(origin, target)| UnitTextTransform {
-                origin: (*origin).to_string(),
-                target: (*target).to_string(),
+                origin: (*origin).try_into().unwrap(),
+                target: (*target).try_into().unwrap(),
             })
-            .collect(),
+            .collect::<Vec<_>>()
+            .try_into()
+            .unwrap(),
     }
 }
 
@@ -442,5 +444,23 @@ fn edit_sequence_plan_rejects_shuffled_and_duplicate_input() {
             unit_complex::plan_edit_sequence(&orders, &[]),
             Err(BaseError::Unrecoverable { .. }),
         ));
+    }
+}
+
+#[test]
+fn replacement_checks_combined_utf8_size_before_writing() {
+    let unit_info = unit("aa", "proofread");
+
+    for extra in [0, 1] {
+        let target = "字".repeat(682) + &"a".repeat(2 + extra);
+
+        let result = unit_complex::build_transform_edit(
+            &unit_info,
+            UnitTextPart::TranslatedText,
+            &transform(&[("a", &target)]),
+            "translator",
+        );
+
+        assert_eq!(result.is_ok(), extra == 0);
     }
 }

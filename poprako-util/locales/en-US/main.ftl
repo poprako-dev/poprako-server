@@ -121,3 +121,8 @@ error-stale-page-artwork-upload = The composite upload generation is no longer c
 error-review-changed = The page or review changed. Reload before retrying.
 error-review-category-name = Category names must be nonblank, unique, and must not change defaults.
 error-review-save-reused = This save ID was already used for different contents.
+
+error-text-limit = Each text field may contain at most 4096 UTF-8 bytes
+error-tag-limit = Supply at most 16 tags of up to 64 UTF-8 bytes each
+error-target-limit = A term may have at most 16 translations
+error-page-issue-limit = A page may have at most 100 issues

@@ -5,9 +5,9 @@ mod label_plus;
 // Test cases for chapter-import parsing, translation assembly, and validation.
 mod tests;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
-use poprako_util::i18n::{trl, trl_kv};
+use poprako_util::i18n::trl;
 
 use crate::complex::unit as unit_complex;
 use crate::model::shared::unit::{UnitCoord, UnitRevision, UnitTranslation};
@@ -19,8 +19,7 @@ use crate::model::write::unit::UnitEdit;
 use crate::result::{BaseError, BaseRest, ExpectedVariant};
 use crate::value::chapter_port::ChapterTranslationImportTarget;
 use crate::value::chapter_port::document::ChapterTranslationDocument;
-use crate::value::page_source::MAX_CHAPTER_PAGE_SOURCE_COUNT;
-use crate::value::unit::MAX_PAGE_UNIT_COUNT;
+use crate::value::content_limit::ensure_text_bounded;
 
 /// Parses `PopRaKo` JSON text into chapter import pages.
 pub fn parse_poprako(
@@ -125,15 +124,6 @@ fn convert_poprako_document(
     project: ChapterTranslationDocument,
 ) -> BaseRest<Vec<PageSourceTranslationImport>> {
     //
-    if project.pages.len() > MAX_CHAPTER_PAGE_SOURCE_COUNT {
-        //
-        return Err(invalid_import_limit(
-            "error-chapter-import-page-count",
-            MAX_CHAPTER_PAGE_SOURCE_COUNT,
-            "PopRaKo document has too many pages",
-        ));
-    }
-
     let page_source_count = project.pages.len();
 
     let mut page_source_indexes = HashSet::with_capacity(project.pages.len());
@@ -148,21 +138,19 @@ fn convert_poprako_document(
             return Err(invalid_poprako_content("invalid PopRaKo page index"));
         }
 
-        if page.units.len() > MAX_PAGE_UNIT_COUNT {
-            //
-            return Err(invalid_import_limit(
-                "error-chapter-import-unit-count",
-                MAX_PAGE_UNIT_COUNT,
-                "PopRaKo page has too many units",
-            ));
-        }
-
         let mut unit_indexes = HashSet::with_capacity(page.units.len());
 
         let mut units = Vec::with_capacity(page.units.len());
 
         for unit in page.units {
             //
+            ensure_text_bounded([
+                unit.typography_note.as_deref(),
+                unit.translation_note.as_deref(),
+                unit.translated_text.as_deref(),
+                unit.proofread_text.as_deref(),
+            ])?;
+
             if !unit_indexes.insert(unit.unit_index) {
                 //
                 return Err(invalid_poprako_content(
@@ -274,20 +262,6 @@ fn build_revision(
         proofread_text,
         last_proofreader_id: user_id.to_string(),
     })
-}
-
-// Construct a localized limit error for PopRaKo input.
-fn invalid_import_limit(key: &str, limit: usize, condition: &str) -> BaseError {
-    //
-    let args = HashMap::from([("limit".into(), limit.into())]);
-
-    expected_error! {
-        ExpectedVariant::Args,
-        message: trl_kv(key, &args);
-        limit,
-        condition,
-        "chapter import limit exceeded",
-    }
 }
 
 // Construct the stable invalid-content error for PopRaKo input.

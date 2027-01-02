@@ -22,9 +22,9 @@ pub struct CreateTermbaseBody {
     /// Comic scope identifier; absent for team-scoped termbases.
     pub comic_id: Option<String>,
 
-    /// Human-readable name for the new terminology base.
+    /// Human-readable name for the new terminology base. Maximum 4096 UTF-8 bytes.
     pub name: String,
-    /// Optional longer description.
+    /// Optional longer description. Maximum 4096 UTF-8 bytes.
     pub description: Option<String>,
 }
 
@@ -47,9 +47,9 @@ pub struct UpdateTermbaseInfoBody {
     /// Terminology-base identifier to update.
     pub id: String,
 
-    /// Updated human-readable name for the terminology base.
+    /// Updated human-readable name for the terminology base. Maximum 4096 UTF-8 bytes.
     pub name: String,
-    /// Updated description for the terminology base.
+    /// Updated description for the terminology base. Maximum 4096 UTF-8 bytes.
     pub description: Option<String>,
 }
 

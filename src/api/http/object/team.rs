@@ -61,9 +61,9 @@ impl From<MarkTeamAvatarUploadedBody> for MarkTeamAvatarUploadedInstr {
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "swagger", derive(ToSchema))]
 pub struct CreateTeamBody {
-    /// Team display name.
+    /// Team display name. Maximum 4096 UTF-8 bytes.
     pub name: String,
-    /// Team description text.
+    /// Team description text. Maximum 4096 UTF-8 bytes.
     pub description: String,
 }
 
@@ -118,9 +118,9 @@ pub struct UpdateTeamInfoBody {
     /// Team identifier.
     pub id: String,
 
-    /// Updated team display name.
+    /// Updated team display name. Maximum 4096 UTF-8 bytes.
     pub name: String,
-    /// Updated team description text.
+    /// Updated team description text. Maximum 4096 UTF-8 bytes.
     pub description: String,
 }
 
